@@ -9,7 +9,9 @@ namespace PCButler;
 
 /// <summary>
 /// Clipboard sharing through Courier: text copied on this PC goes to every connected PC and
-/// phone, and text they send lands on this PC's clipboard, ready for Ctrl+V. On while
+/// phone, and text they send lands on this PC's clipboard, ready for Ctrl+V. Files copied in
+/// File Explorer go to the connected phones too, saved in their Download/PC Butler Courier
+/// folder (PCs leave them: a copy there is usually just for pasting into another folder). On while
 /// Courier's "Share the clipboard" setting is on. What password managers mark as private is
 /// never sent. Lives as long as the program.
 /// </summary>
@@ -93,16 +95,74 @@ public sealed class ClipboardShare
             _ = Application.Current.Dispatcher.BeginInvoke(async () =>
             {
                 await Task.Delay(80); // the program that copied may still hold the clipboard
-                if (Read() is not { } text || text == last)
-                    return;
-                last = text;
-                await SendToAll(text);
+                switch (Read())
+                {
+                    case string text when text != last:
+                        last = text;
+                        await SendToAll(text);
+                        break;
+                    case string[] files when Key(files) != last:
+                        last = Key(files);
+                        SendFiles(files);
+                        break;
+                }
             });
         return IntPtr.Zero;
     }
 
-    /// <summary>The copied text, unless it is empty, too long, or marked private by a password manager.</summary>
-    private static string? Read()
+    /// <summary>What "last" holds for copied files, so copying the same files twice sends them once.</summary>
+    private static string Key(string[] files) => "files:" + string.Join("|", files);
+
+    /// <summary>The most a copy sends by itself: bigger copies are left to Courier's page.</summary>
+    private const long MaxCopiedBytes = 2L << 30;
+    private const int MaxCopiedFiles = 500;
+
+    /// <summary>Copied files to every connected phone (a PC refuses them and is left alone), unless the copy is huge.</summary>
+    private static void SendFiles(string[] paths)
+    {
+        if (Courier.Node is not { } node)
+            return;
+        var ready = Courier.Targets(node).Where(target => target.Ready).ToList();
+        if (ready.Count == 0)
+            return;
+        _ = Task.Run(() =>
+        {
+            long bytes = 0;
+            var count = 0;
+            try
+            {
+                var options = new System.IO.EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = System.IO.FileAttributes.ReparsePoint };
+                foreach (var path in paths)
+                {
+                    IEnumerable<System.IO.FileInfo> files = System.IO.File.Exists(path) ? [new System.IO.FileInfo(path)]
+                              : System.IO.Directory.Exists(path) ? new System.IO.DirectoryInfo(path).EnumerateFiles("*", options) : [];
+                    foreach (var file in files)
+                    {
+                        bytes += file.Length;
+                        if (++count > MaxCopiedFiles || bytes > MaxCopiedBytes)
+                        {
+                            Log.Info($"Clipboard sharing: {count}+ copied files ({bytes >> 20} MB+) are too many to send by themselves");
+                            return;
+                        }
+                    }
+                }
+            }
+            catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
+            {
+                Log.Warning($"Clipboard sharing: the copied files could not be read: {error.Message}");
+                return;
+            }
+            if (count == 0)
+                return;
+            foreach (var target in ready)
+                node.SendCopied(target.Tag, paths);
+        });
+    }
+
+    /// <summary>
+    /// The copied files (string[]) or text (string), unless empty, too long, or marked private by a password manager.
+    /// </summary>
+    private static object? Read()
     {
         for (var attempt = 0; attempt < 4; attempt++)
         {
@@ -113,6 +173,11 @@ public sealed class ClipboardShare
                     return null;
                 if (Clipboard.GetData("CanIncludeInClipboardHistory") is System.IO.MemoryStream flag && flag.Length >= 4 && new System.IO.BinaryReader(flag).ReadInt32() == 0)
                     return null;
+                if (Clipboard.ContainsFileDropList())
+                {
+                    var files = Clipboard.GetFileDropList().Cast<string>().Where(path => path.Length > 0).ToArray();
+                    return files.Length > 0 ? files : null;
+                }
                 if (!Clipboard.ContainsText())
                     return null;
                 var text = Clipboard.GetText();

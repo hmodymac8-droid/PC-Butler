@@ -21,7 +21,8 @@ public sealed class Snippet
 
 /// <summary>
 /// Clipboard sharing with the PCs connected through Courier. Text a PC copies lands on this
-/// phone's clipboard (and in the saved snippets); what this phone copies goes to the PCs when
+/// phone's clipboard (and in the saved snippets), and files it copies are saved in
+/// Download/PC Butler Courier; what this phone copies goes to the PCs when
 /// the user sends it, or by itself when PC Butler comes back to the screen (Android lets an
 /// app read the clipboard only while it is in front, so nothing is read in the background).
 /// </summary>
@@ -167,6 +168,18 @@ public static class ClipboardSync
         Add(text, peer.Name);
         ActivityLog.Record("clipboard", "Text received from a PC", peer.Name);
         Notify(peer.Name, text);
+        return true;
+    }
+
+    /// <summary>
+    /// Files a PC copied (in File Explorer) and sent along with clipboard sharing: taken without
+    /// asking while sharing is on, saved in Download/PC Butler Courier like any received file.
+    /// </summary>
+    public static bool FilesWanted(PortalPeer peer)
+    {
+        if (!On)
+            return false;
+        ActivityLog.Record("clipboard", "Copied files received from a PC", peer.Name);
         return true;
     }
 

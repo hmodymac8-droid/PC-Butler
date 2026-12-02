@@ -262,6 +262,13 @@ public sealed partial class PortalNode
     /// </summary>
     public Func<PortalPeer, string, bool>? ClipboardReceived { get; set; }
 
+    /// <summary>
+    /// Files copied on another PC, sent along with clipboard sharing: whether this side takes
+    /// them (a phone with clipboard sharing on does, without asking). Called on a background
+    /// thread. Unset (a PC), they are refused and the sender drops them without a word.
+    /// </summary>
+    public Func<PortalPeer, bool>? ClipboardFilesWanted { get; set; }
+
     /// <summary>The most text one clipboard can carry across.</summary>
     public const int MaxClipboard = 1 << 20;
 
@@ -549,7 +556,16 @@ public sealed partial class PortalNode
     /// Send files and whole folders to a paired PC. Returns at once with the transfer to
     /// watch; the work happens in the background. Null if nothing in "paths" exists.
     /// </summary>
-    public PortalTransfer? Send(PortalPeer peer, IEnumerable<string> paths)
+    public PortalTransfer? Send(PortalPeer peer, IEnumerable<string> paths) => Send(peer, paths, clipboard: false);
+
+    /// <summary>
+    /// Send files copied on this PC to a connected phone, as part of clipboard sharing. The other
+    /// side takes them without asking when it wants copied files; when it does not (a PC, sharing
+    /// off, or an older PC Butler) the transfer is dropped quietly.
+    /// </summary>
+    public PortalTransfer? SendCopied(PortalPeer peer, IEnumerable<string> paths) => Send(peer, paths, clipboard: true);
+
+    private PortalTransfer? Send(PortalPeer peer, IEnumerable<string> paths, bool clipboard)
     {
         var files = new List<(string Source, string Path, long Size)>();
         var tops = new List<string>();
@@ -588,12 +604,20 @@ public sealed partial class PortalNode
         lock (gate)
             transfers.Add(transfer);
         Raise();
-        _ = Task.Run(() => RunSend(peer, transfer, files));
+        _ = Task.Run(() => RunSend(peer, transfer, files, clipboard));
         return transfer;
     }
 
-    private async Task RunSend(PortalPeer peer, PortalTransfer transfer, List<(string Source, string Path, long Size)> files)
+    private async Task RunSend(PortalPeer peer, PortalTransfer transfer, List<(string Source, string Path, long Size)> files, bool clipboard)
     {
+        // Copied files the other side does not take leave no trace in the list.
+        void Drop()
+        {
+            transfer.State = "cancelled";
+            lock (gate)
+                transfers.Remove(transfer);
+        }
+
         void Fail(string note)
         {
             if (transfer.Running)
@@ -602,7 +626,10 @@ public sealed partial class PortalNode
 
         if (peer.Tunnel is not { } via)
         {
-            Fail(Tr.T("the other PC is not connected"));
+            if (clipboard)
+                Drop();
+            else
+                Fail(Tr.T("the other PC is not connected"));
             Raise();
             return;
         }
@@ -612,8 +639,14 @@ public sealed partial class PortalNode
         {
             var offer = new { id = transfer.Id, name = transfer.Name, files = files.Select(file => new { path = file.Path, size = file.Size }) };
             using var offerLimit = Soon(stop);
-            using (var asked = await client.PostAsJsonAsync($"{Api}/send/offer", offer, offerLimit.Token))
+            using (var asked = await client.PostAsJsonAsync($"{Api}/send/{(clipboard ? "clip-offer" : "offer")}", offer, offerLimit.Token))
             {
+                if (clipboard && asked.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict)
+                {
+                    // An older PC Butler, a PC, or a phone with clipboard sharing off.
+                    Drop();
+                    return;
+                }
                 if (asked.StatusCode == HttpStatusCode.Forbidden)
                 {
                     Fail(Tr.T("the other PC no longer trusts this one; pair them again"));
@@ -905,6 +938,13 @@ public sealed partial class PortalNode
                 case ["send", "offer"] when method == "POST":
                     await Offer(context, peer);
                     break;
+                case ["send", "clip-offer"] when method == "POST":
+                    // Files copied on the other PC: taken without asking, or refused without a word.
+                    if (ClipboardFilesWanted?.Invoke(peer) == true)
+                        await Offer(context, peer, copied: true);
+                    else
+                        await Json(context, 409, new { taken = false });
+                    break;
                 case ["clipboard"] when method == "POST":
                 {
                     var body = await context.ReadJson();
@@ -1028,7 +1068,7 @@ public sealed partial class PortalNode
     }
 
     /// <summary>A paired PC says what it wants to send. It waits until the user accepts, unless that PC is accepted automatically.</summary>
-    private async Task Offer(PortalExchange context, PortalPeer peer)
+    private async Task Offer(PortalExchange context, PortalPeer peer, bool copied = false)
     {
         var body = await context.ReadJson();
         var id = body.GetProperty("id").GetString() ?? "";
@@ -1069,7 +1109,7 @@ public sealed partial class PortalNode
         }
         lock (gate)
             transfers.Add(transfer);
-        if (peer.AutoAccept)
+        if (peer.AutoAccept || copied)
             Accept(id);
         else
             Attention?.Invoke(Tr.T("{0} wants to send {1} file(s).", peer.Name, files.Count));

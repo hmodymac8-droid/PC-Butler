@@ -91,6 +91,8 @@ public static class Courier
                                                                                  = (settings.Devices.ToList(), settings.Saved.ToList(), "", "")));
             node.Received += CourierService.Received;
             node.ClipboardReceived = ClipboardSync.Received;
+            // Files copied on a PC come along with clipboard sharing, into Download/PC Butler Courier.
+            node.ClipboardFilesWanted = ClipboardSync.FilesWanted;
             Portal.Current = node;
             CourierService.Begin();
             return null;

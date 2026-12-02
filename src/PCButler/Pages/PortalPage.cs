@@ -112,7 +112,7 @@ public sealed class PortalPage : Page
         rows.Children.Add(Ui.SettingRow(Ui.T("Start with PC Butler"), Ui.T("Reachable, and connected to your PCs, as soon as PC Butler runs, without a click."), autoStartSwitch));
         rows.Children.Add(Ui.SettingRow(Ui.T("Show the Courier widget"), Ui.T("A small window while PCs are connected: drop files on it to send them, and watch them go."),
                                         widgetSwitch));
-        rows.Children.Add(Ui.SettingRow(Ui.T("Share the clipboard"), Ui.T("Text copied here goes to your connected PCs and phones, and text they send lands on this clipboard, ready for Ctrl+V."),
+        rows.Children.Add(Ui.SettingRow(Ui.T("Share the clipboard"), Ui.T("Text copied here goes to your connected PCs and phones, and text they send lands on this clipboard, ready for Ctrl+V. Files you copy go to your phones too, into their Download/PC Butler Courier folder."),
                                         clipboardSwitch));
         firewallButton = Ui.Button(Ui.T("Allow"), AllowFirewall);
         firewallRow = Ui.SettingRow(Ui.Text(Ui.T("Windows firewall"), 13, weight: FontWeights.Bold), firewallText, firewallButton);
