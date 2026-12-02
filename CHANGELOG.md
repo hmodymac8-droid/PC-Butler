@@ -3,6 +3,10 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.1.3
+
+- Phone app (Android 1.2.14): Share and Show in folder now work when several files arrive in one go. Share sends exactly the files that came (it used to try every file in the Courier folder, and failed), and Show in folder opens the folder they are in. Open, for several files, opens their folder. When the phone's Files app can't open a folder directly, it opens at the phone's storage and says which folder the files are in.
+
 ## 2.1.2
 
 - Screenshots go across with clipboard sharing: with "Share the clipboard" on in Courier, a screenshot you take on the PC (Print Screen, Win+Shift+S or the Snipping Tool), or any picture you copy, lands on the clipboard of your connected PCs and phones, ready to paste, with a notification. A screenshot taken on a phone goes to the connected PCs' clipboards the same way: press Ctrl+V there. The phone asks once for access to its photos to notice new screenshots (the Google Play version of the phone app only receives them). Needs the phone app 1.2.13 or later.
