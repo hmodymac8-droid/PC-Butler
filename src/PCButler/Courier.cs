@@ -172,6 +172,7 @@ public static class Courier
             node.Attention += App.Current.PortalNeedsAttention;
             node.Received += App.Current.PortalReceived;
             node.ClipboardReceived = App.Current.ClipShare.Received;
+            node.ClipboardImageReceived = App.Current.ClipShare.PictureReceived;
             Portal.Current = node;
             return null;
         }

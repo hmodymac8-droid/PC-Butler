@@ -272,6 +272,15 @@ public sealed partial class PortalNode
     /// <summary>The most text one clipboard can carry across.</summary>
     public const int MaxClipboard = 1 << 20;
 
+    /// <summary>
+    /// A picture copied on another PC or phone (a screenshot, mostly), as PNG or JPEG bytes:
+    /// it returns whether it was taken. Called on a background thread. Unset, it is refused.
+    /// </summary>
+    public Func<PortalPeer, byte[], bool>? ClipboardImageReceived { get; set; }
+
+    /// <summary>The biggest picture one clipboard can carry across (one piece of a transfer).</summary>
+    public const int MaxClipboardImage = ChunkSize;
+
     private PortalNode(X509Certificate2 certificate, PortalSettings settings, Action save)
     {
         (this.certificate, this.settings, this.save) = (certificate, settings, save);
@@ -813,6 +822,39 @@ public sealed partial class PortalNode
         }
     }
 
+    /// <summary>
+    /// Put a picture (PNG or JPEG bytes) on the clipboard of a connected PC or phone. Null when it
+    /// is there; else why not, in words (OldVersion when the other side is too old to take pictures).
+    /// </summary>
+    public async Task<string?> SendClipboardImage(PortalPeer peer, byte[] image)
+    {
+        if (image.Length == 0 || image.Length > MaxClipboardImage)
+            return Tr.T("The picture is too big to share.");
+        if (peer.Tunnel is not { } via)
+            return Tr.T("the other PC is not connected");
+        try
+        {
+            using var client = Client(via, peer.Id, out _);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(stopping.Token);
+            limit.CancelAfter(TimeSpan.FromSeconds(60));
+            using var body = new ByteArrayContent(image);
+            body.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+            using var answer = await client.PostAsync($"{Api}/clipboard-image", body, limit.Token);
+            return answer.StatusCode switch
+            {
+                HttpStatusCode.OK => null,
+                HttpStatusCode.NotFound => OldVersion,
+                HttpStatusCode.Forbidden => Tr.T("the other PC no longer trusts this one; pair them again"),
+                HttpStatusCode.Conflict => Tr.T("{0} has clipboard sharing switched off.", peer.Name),
+                _ => Tr.T("the other PC could not be reached"),
+            };
+        }
+        catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException)
+        {
+            return Tr.T("the other PC could not be reached");
+        }
+    }
+
     /// <summary>What SendClipboard says when the other side's PC Butler has no clipboard sharing yet.</summary>
     public const string OldVersion = "Old";
 
@@ -945,6 +987,29 @@ public sealed partial class PortalNode
                     else
                         await Json(context, 409, new { taken = false });
                     break;
+                case ["clipboard-image"] when method == "POST":
+                {
+                    using var picture = new MemoryStream();
+                    var buffer = new byte[1 << 16];
+                    int count;
+                    while ((count = await context.Body.ReadAsync(buffer, context.Aborted)) > 0)
+                    {
+                        if (picture.Length + count > MaxClipboardImage)
+                        {
+                            await Json(context, 413, new { });
+                            return;
+                        }
+                        picture.Write(buffer, 0, count);
+                    }
+                    if (picture.Length == 0)
+                    {
+                        await Json(context, 400, new { });
+                        break;
+                    }
+                    var taken = ClipboardImageReceived?.Invoke(peer, picture.ToArray()) == true;
+                    await Json(context, taken ? 200 : 409, new { taken });
+                    break;
+                }
                 case ["clipboard"] when method == "POST":
                 {
                     var body = await context.ReadJson();

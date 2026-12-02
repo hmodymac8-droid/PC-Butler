@@ -93,6 +93,11 @@ public static class Courier
             node.ClipboardReceived = ClipboardSync.Received;
             // Files copied on a PC come along with clipboard sharing, into Download/PC Butler Courier.
             node.ClipboardFilesWanted = ClipboardSync.FilesWanted;
+            // Screenshots both ways: a PC's on this phone's clipboard, this phone's on the PCs'.
+            node.ClipboardImageReceived = ClipboardSync.PictureReceived;
+#if !PLAY_STORE
+            ScreenshotWatcher.Start();
+#endif
             Portal.Current = node;
             CourierService.Begin();
             return null;

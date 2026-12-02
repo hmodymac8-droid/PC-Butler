@@ -13,8 +13,9 @@
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 	<uses-permission android:name="android.permission.WAKE_LOCK" />
 	<!-- Saving to Download on Android 10 and older; later ones let an app add files there freely. The Sorter,
-	     Duplicates and Storage see only the folders the user picks in Android's own folder picker. -->
-	<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+	     Duplicates and Storage see only the folders the user picks in Android's own folder picker. Reading up
+	     to Android 12: new screenshots, sent to the PC's clipboard (Android 13 and later: READ_MEDIA_IMAGES). -->
+	<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 	<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 	<!-- Apps (a tool): the apps with an icon on the home screen are listed, and one can be uninstalled (Android asks first). -->
 	<uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />

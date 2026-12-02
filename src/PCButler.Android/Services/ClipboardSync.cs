@@ -22,7 +22,8 @@ public sealed class Snippet
 /// <summary>
 /// Clipboard sharing with the PCs connected through Courier. Text a PC copies lands on this
 /// phone's clipboard (and in the saved snippets), and files it copies are saved in
-/// Download/PC Butler Courier; what this phone copies goes to the PCs when
+/// Download/PC Butler Courier. Pictures it copies (screenshots) land on this phone's
+/// clipboard, and screenshots taken here go to the PCs' clipboards; what this phone copies goes to the PCs when
 /// the user sends it, or by itself when PC Butler comes back to the screen (Android lets an
 /// app read the clipboard only while it is in front, so nothing is read in the background).
 /// </summary>
@@ -181,6 +182,64 @@ public static class ClipboardSync
             return false;
         ActivityLog.Record("clipboard", "Copied files received from a PC", peer.Name);
         return true;
+    }
+
+    /// <summary>
+    /// A picture a PC copied (a screenshot, mostly): on this phone's clipboard, ready to paste,
+    /// and a notification says so. False when sharing is off.
+    /// </summary>
+    public static bool PictureReceived(PortalPeer peer, byte[] bytes)
+    {
+        if (!On)
+            return false;
+        var context = global::Android.App.Application.Context;
+        try
+        {
+            var jpeg = bytes.Length > 2 && bytes[0] == 0xFF && bytes[1] == 0xD8;
+            var folder = Path.Combine((context.ExternalCacheDir ?? context.CacheDir)!.AbsolutePath, "clipboard-pictures");
+            Directory.CreateDirectory(folder);
+            // The last few stay, in case one is pasted later; older ones go.
+            foreach (var old in new DirectoryInfo(folder).GetFiles().OrderByDescending(file => file.LastWriteTimeUtc).Skip(5))
+                old.Delete();
+            var path = Path.Combine(folder, $"Picture {DateTime.Now:yyyy-MM-dd HH.mm.ss}.{(jpeg ? "jpg" : "png")}");
+            File.WriteAllBytes(path, bytes);
+            var address = AndroidX.Core.Content.FileProvider.GetUriForFile(context, context.PackageName + ".fileProvider", new Java.IO.File(path));
+            var clip = ClipData.NewUri(context.ContentResolver, Tr.T("Picture from {0}", peer.Name), address);
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                try
+                {
+                    ((global::Android.Content.ClipboardManager)context.GetSystemService(Context.ClipboardService)!).PrimaryClip = clip;
+                }
+                catch (Java.Lang.Exception error)
+                {
+                    Log.Warning($"The picture from {peer.Name} could not be put on the clipboard: {error.Message}");
+                }
+            });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Java.Lang.Exception)
+        {
+            Log.Warning($"The picture from {peer.Name} could not be kept: {error.Message}");
+            return false;
+        }
+        ActivityLog.Record("clipboard", "Picture received from a PC", peer.Name);
+        Notify(peer.Name, Tr.T("A picture: paste it in any app."));
+        return true;
+    }
+
+    /// <summary>A picture (a screenshot taken on this phone) to every connected PC's clipboard. Returns how many took it.</summary>
+    public static async Task<int> SendPicture(byte[] bytes)
+    {
+        if (!On || Courier.Node is not { } node || bytes.Length == 0 || bytes.Length > PortalNode.MaxClipboardImage)
+            return 0;
+        var ready = Courier.Targets(node).Where(target => target.Ready).ToList();
+        if (ready.Count == 0)
+            return 0;
+        var answers = await Task.WhenAll(ready.Select(target => node.SendClipboardImage(target.Tag, bytes)));
+        var sent = ready.Where((_, index) => answers[index] is null).Select(target => target.Name).ToList();
+        if (sent.Count > 0)
+            ActivityLog.Record("clipboard", "Screenshot sent to a PC", string.Join(", ", sent));
+        return sent.Count;
     }
 
     /// <summary>Send text to every connected PC. Returns how many took it, and the first reason one did not.</summary>

@@ -1891,7 +1891,7 @@
  "No PC or phone is connected.": "لا يوجد حاسوب أو جوال متصل.",
  "The other side has an older PC Butler: update it to share the clipboard.": "الطرف الآخر عليه نسخة أقدم من PC Butler: حدّثها لمشاركة الحافظة.",
  "Share the clipboard": "مشاركة الحافظة",
- "Text copied here goes to your connected PCs and phones, and text they send lands on this clipboard, ready for Ctrl+V. Files you copy go to your phones too, into their Download/PC Butler Courier folder.": "النص الذي تنسخه هنا يذهب إلى الحواسيب والجوالات المتصلة، والنص الذي ترسله يصل إلى حافظة هذا الحاسوب جاهزًا لـ Ctrl+V. والملفات التي تنسخها تذهب إلى الجوالات أيضًا، إلى مجلد Download/PC Butler Courier فيها.",
+ "Text and pictures (screenshots) copied here go to your connected PCs and phones, and what they send lands on this clipboard, ready for Ctrl+V. Files you copy go to your phones too, into their Download/PC Butler Courier folder.": "النصوص والصور (لقطات الشاشة) التي تنسخها هنا تذهب إلى الحواسيب والجوالات المتصلة، وما ترسله يصل إلى حافظة هذا الحاسوب جاهزًا لـ Ctrl+V. والملفات التي تنسخها تذهب إلى الجوالات أيضًا، إلى مجلد Download/PC Butler Courier فيها.",
  "Send clipboard": "إرسال الحافظة",
  "No text is copied right now.": "لا يوجد نص منسوخ الآن.",
  "The copied text is on {0}'s clipboard now.": "النص المنسوخ صار في حافظة {0}.",
@@ -1899,7 +1899,7 @@
  "Copied from {0}": "نُسخ من {0}",
  "The PC has an older PC Butler: update it to share the clipboard.": "الحاسوب عليه نسخة أقدم من PC Butler: حدّثها لمشاركة الحافظة.",
  "Share with my PCs": "مشاركة مع حواسيبي",
- "Text copied on a connected PC lands here, ready to paste, and files copied there are saved in Download/PC Butler Courier. What you copy here goes to the PCs when you come back to PC Butler.": "النص المنسوخ في حاسوب متصل يصل هنا جاهزًا للصق، والملفات المنسوخة هناك تُحفظ في Download/PC Butler Courier. وما تنسخه هنا يذهب إلى الحواسيب حين ترجع إلى PC Butler.",
+ "Text and screenshots copied on a connected PC land here, ready to paste, and files copied there are saved in Download/PC Butler Courier. Screenshots you take here go to the PCs' clipboards, and what you copy goes to the PCs when you come back to PC Butler.": "النصوص ولقطات الشاشة المنسوخة في حاسوب متصل تصل هنا جاهزة للصق، والملفات المنسوخة هناك تُحفظ في Download/PC Butler Courier. ولقطات الشاشة التي تأخذها هنا تذهب إلى حافظة الحواسيب، وما تنسخه يذهب إلى الحواسيب حين ترجع إلى PC Butler.",
  "Send what's copied to PC": "إرسال المنسوخ للحاسوب",
  "On the PC's clipboard now: press Ctrl+V there to paste it.": "صار في حافظة الحاسوب: اضغط Ctrl+V هناك للصقه.",
  "On {0}'s clipboard now: press Ctrl+V there to paste it.": "صار في حافظة {0}: اضغط Ctrl+V هناك للصقه.",
@@ -2148,5 +2148,9 @@
  "Search is instant now. Your NTFS drives are read again in a few seconds; changes are followed from now on.": "البحث فوري الآن. تُقرأ أقراص NTFS من جديد خلال ثوانٍ، وتُتابَع التغييرات من الآن فصاعدًا.",
  "The search service could not be installed. Search keeps working by walking the folders.": "تعذّر تثبيت خدمة البحث. يبقى البحث يعمل بالمرور على المجلدات.",
  "The search service is removed. Search walks the folders again.": "أُزيلت خدمة البحث. يعود البحث إلى المرور على المجلدات.",
- "The search service could not be removed.": "تعذّرت إزالة خدمة البحث."
+ "The search service could not be removed.": "تعذّرت إزالة خدمة البحث.",
+ "A picture from {0} is on the clipboard: press Ctrl+V to paste it.": "صورة من {0} صارت في الحافظة: اضغط Ctrl+V للصقها.",
+ "Picture from {0}": "صورة من {0}",
+ "A picture: paste it in any app.": "صورة: الصقها في أي تطبيق.",
+ "The picture is too big to share.": "الصورة أكبر من أن تُشارك."
 }

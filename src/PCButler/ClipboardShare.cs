@@ -2,7 +2,9 @@
 // Copyright (c) 2026 hmodymac8-droid
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.IO;
 using System.Windows.Interop;
+using System.Windows.Media.Imaging;
 using PCButler.Core;
 
 namespace PCButler;
@@ -11,7 +13,9 @@ namespace PCButler;
 /// Clipboard sharing through Courier: text copied on this PC goes to every connected PC and
 /// phone, and text they send lands on this PC's clipboard, ready for Ctrl+V. Files copied in
 /// File Explorer go to the connected phones too, saved in their Download/PC Butler Courier
-/// folder (PCs leave them: a copy there is usually just for pasting into another folder). On while
+/// folder (PCs leave them: a copy there is usually just for pasting into another folder).
+/// Pictures copied here (a screenshot with Print Screen or Win+Shift+S, mostly) go to every
+/// connected PC and phone's clipboard, and pictures they send land on this one. On while
 /// Courier's "Share the clipboard" setting is on. What password managers mark as private is
 /// never sent. Lives as long as the program.
 /// </summary>
@@ -74,6 +78,76 @@ public sealed class ClipboardShare
         return true;
     }
 
+    /// <summary>A picture from a PC or phone: on the clipboard, ready for Ctrl+V. Called on Courier's thread; false when sharing is off.</summary>
+    public bool PictureReceived(PortalPeer peer, byte[] bytes)
+    {
+        if (!On)
+            return false;
+        BitmapSource picture;
+        try
+        {
+            using var stream = new MemoryStream(bytes);
+            var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            picture = decoder.Frames[0];
+            picture.Freeze();
+        }
+        catch (Exception error) when (error is NotSupportedException or IOException or ArgumentException or FileFormatException or InvalidOperationException)
+        {
+            Log.Warning($"A picture from {peer.Name} could not be read: {error.Message}");
+            return false;
+        }
+        Application.Current.Dispatcher.BeginInvoke(() =>
+        {
+            last = PictureKey(bytes);
+            ignoreUntil = DateTime.Now.AddMilliseconds(800);
+            for (var attempt = 0; attempt < 6; attempt++)
+            {
+                try
+                {
+                    var data = new DataObject();
+                    data.SetImage(picture);
+                    data.SetData("PNG", new MemoryStream(bytes[..Math.Min(bytes.Length, 8)].SequenceEqual(PngStart) ? bytes : Png(picture)), autoConvert: false);
+                    Clipboard.SetDataObject(data, copy: true);
+                    App.Current.ClipboardPictureArrived(peer.Name);
+                    return;
+                }
+                catch (Exception error) when (error is COMException or ExternalException)
+                {
+                    Thread.Sleep(60);
+                }
+            }
+            Log.Warning($"A picture from {peer.Name} could not be put on the clipboard");
+        });
+        return true;
+    }
+
+    private static readonly byte[] PngStart = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    private static byte[] Png(BitmapSource picture)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(picture));
+        using var output = new MemoryStream();
+        encoder.Save(output);
+        return output.ToArray();
+    }
+
+    /// <summary>What "last" holds for a picture, so the same picture is not sent back and forth.</summary>
+    private static string PictureKey(byte[] bytes) => "picture:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+
+    /// <summary>A copied picture to every connected PC and phone, as PNG (JPEG when the PNG is too big to go across).</summary>
+    private static async Task SendPicture(byte[] bytes)
+    {
+        if (Courier.Node is not { } node)
+            return;
+        var ready = Courier.Targets(node).Where(target => target.Ready).ToList();
+        if (ready.Count == 0)
+            return;
+        var answers = await Task.WhenAll(ready.Select(target => node.SendClipboardImage(target.Tag, bytes)));
+        foreach (var (target, problem) in ready.Zip(answers).Where(pair => pair.Second is not null and not PortalNode.OldVersion))
+            Log.Info($"Clipboard sharing: the picture did not reach {target.Name}: {problem}");
+    }
+
     /// <summary>Send this text to every connected PC and phone. Returns how many took it, and the first reason one did not.</summary>
     public static async Task<(int Sent, string? Problem)> SendToAll(string text)
     {
@@ -104,6 +178,10 @@ public sealed class ClipboardShare
                     case string[] files when Key(files) != last:
                         last = Key(files);
                         SendFiles(files);
+                        break;
+                    case byte[] picture when PictureKey(picture) != last:
+                        last = PictureKey(picture);
+                        await SendPicture(picture);
                         break;
                 }
             });
@@ -160,7 +238,8 @@ public sealed class ClipboardShare
     }
 
     /// <summary>
-    /// The copied files (string[]) or text (string), unless empty, too long, or marked private by a password manager.
+    /// The copied files (string[]), text (string) or picture (byte[], PNG or JPEG), unless empty,
+    /// too long, or marked private by a password manager.
     /// </summary>
     private static object? Read()
     {
@@ -178,10 +257,12 @@ public sealed class ClipboardShare
                     var files = Clipboard.GetFileDropList().Cast<string>().Where(path => path.Length > 0).ToArray();
                     return files.Length > 0 ? files : null;
                 }
-                if (!Clipboard.ContainsText())
-                    return null;
-                var text = Clipboard.GetText();
-                return string.IsNullOrWhiteSpace(text) || text.Length > PortalNode.MaxClipboard ? null : text;
+                if (Clipboard.ContainsText())
+                {
+                    var text = Clipboard.GetText();
+                    return string.IsNullOrWhiteSpace(text) || text.Length > PortalNode.MaxClipboard ? null : text;
+                }
+                return ReadPicture();
             }
             catch (Exception error) when (error is COMException or ExternalException)
             {
@@ -189,6 +270,23 @@ public sealed class ClipboardShare
             }
         }
         return null;
+    }
+
+    /// <summary>The copied picture as PNG (as the Snipping Tool gives it, or encoded here), JPEG when that is too big; null when there is none.</summary>
+    private static byte[]? ReadPicture()
+    {
+        if (Clipboard.GetData("PNG") is MemoryStream given && given.Length is > 0 and <= PortalNode.MaxClipboardImage)
+            return given.ToArray();
+        if (!Clipboard.ContainsImage() || Clipboard.GetImage() is not { } picture)
+            return null;
+        var png = Png(picture);
+        if (png.Length <= PortalNode.MaxClipboardImage)
+            return png;
+        var jpeg = new JpegBitmapEncoder { QualityLevel = 85 };
+        jpeg.Frames.Add(BitmapFrame.Create(picture));
+        using var output = new MemoryStream();
+        jpeg.Save(output);
+        return output.Length <= PortalNode.MaxClipboardImage ? output.ToArray() : null;
     }
 
     [DllImport("user32.dll", SetLastError = true)] private static extern bool AddClipboardFormatListener(IntPtr hwnd);
