@@ -33,7 +33,7 @@ public sealed class ClipboardPage : AppPage
         share.IsToggled = ClipboardSync.On;
         share.Toggled += (_, e) => ClipboardSync.SetOn(e.Value);
         Body.Children.Add(Theme.CardOf(Theme.Line3(null, Theme.TwoLines(Theme.Body(Tr.T("Share with my PCs"), 14.5),
-                                                                        Theme.Faint(Tr.T("Text copied on a connected PC lands here, ready to paste. What you copy here goes to the PCs when you come back to PC Butler."), 12)),
+                                                                        Theme.Faint(Tr.T("Text copied on a connected PC lands here, ready to paste, and files copied there are saved in Download/PC Butler Courier. What you copy here goes to the PCs when you come back to PC Butler."), 12)),
                                                    share, 8), 16));
         floating.Toggled += (_, e) =>
         {

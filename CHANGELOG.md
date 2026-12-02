@@ -3,6 +3,10 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.1.1
+
+- Clipboard sharing now sends files too: with "Share the clipboard" on in Courier, files and folders you copy in File Explorer (Ctrl+C) go to your connected phones by themselves and are saved in the phone's Download/PC Butler Courier folder, with a notification when they arrive. Copying the same files again does not send them twice. Connected PCs are left alone (a copy there is usually just for pasting into another folder), and very big copies (over 2 GB or 500 files) are not sent by themselves: use Courier's page for those. Needs the phone app 1.2.12 or later (Help & about, Get the phone app).
+
 ## 2.1.0
 
 - Search can now be instant: switch on "Make search instant" in Settings > Search. It installs a small read-only Windows service (one administrator prompt) that reads the NTFS file table, so a drive is indexed in seconds instead of minutes, and follows the change journal, so changes made while PC Butler was closed are caught at the next start. It serves only you and leaves out other users' folders. Without it, search walks the folders as before. Uninstalling PC Butler removes the service.
