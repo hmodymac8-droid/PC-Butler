@@ -657,7 +657,7 @@ public sealed class CourierPage : AppPage
             {
                 var name = new Label { Text = (item.Incoming ? "↓ " : "↑ ") + item.Name, FontSize = 14, FontAttributes = FontAttributes.Bold, TextColor = Theme.Text, LineBreakMode = LineBreakMode.MiddleTruncation };
                 var detail = Theme.Faint(Tr.T(item.Incoming ? "From {0}" : "To {0}", item.Device) + $"  ·  {Size(item.Size)}  ·  {item.Time}", 12);
-                var path = Locate(item.Path, item.Name, item.Size, item.Incoming);
+                var path = Several(item.Paths) ?? Single(Locate(item.Path, item.Name, item.Size, item.Incoming));
                 var children = new VerticalStackLayout { Spacing = 10, Children = { Theme.Line3(Theme.Tile(Theme.TileFor(item.Name), 36), Theme.TwoLines(name, detail), null) } };
                 if (path is not null)
                 {
@@ -695,8 +695,33 @@ public sealed class CourierPage : AppPage
         }
     }
 
+    /// <summary>
+    /// What a transfer's buttons work on: Path is its one file or folder, or, for several files, the
+    /// folder they are in; Parts are the files and folders themselves (what Share sends).
+    /// </summary>
+    private sealed record Item(string Path, IReadOnlyList<string> Parts)
+    {
+        public bool Many => Parts.Count > 1;
+    }
+
+    private static Item? Single(string? path) => path is null ? null : new Item(path, [path]);
+
+    /// <summary>The files of a transfer of several that are still there, with the folder they are in; null for one file, or when none is left.</summary>
+    private static Item? Several(IReadOnlyList<string>? paths)
+    {
+        if (paths is not { Count: > 1 })
+            return null;
+        var left = paths.Where(path => File.Exists(path) || Directory.Exists(path)).ToList();
+        if (left.Count == 0)
+            return null;
+        if (left.Count == 1)
+            return Single(left[0]);
+        var folder = Path.GetDirectoryName(left[0].TrimEnd('/')) ?? "";
+        return new Item(folder, left);
+    }
+
     /// <summary>The Open, Share and Folder buttons under a transfer; hidden until there is a file.</summary>
-    private HorizontalStackLayout FileActions(Func<string?> path, string name) => new()
+    private HorizontalStackLayout FileActions(Func<Item?> path, string name) => new()
     {
         Spacing = 2, IsVisible = false,
         Children =
@@ -707,11 +732,11 @@ public sealed class CourierPage : AppPage
         },
     };
 
-    /// <summary>The file or folder a transfer is about on this phone: what arrived (once it is all here), or what was sent. null when it is not there.</summary>
-    private static string? FileOf(PortalTransfer transfer) => transfer switch
+    /// <summary>The files a transfer is about on this phone: what arrived (once it is all here), or what was sent. null when they are not there.</summary>
+    private static Item? FileOf(PortalTransfer transfer) => transfer switch
     {
         { Incoming: true, State: not "done" } => null,
-        _ => Locate(transfer.Path, transfer.Name, transfer.Size, transfer.Incoming),
+        _ => Several(transfer.Paths) ?? Single(Locate(transfer.Path, transfer.Name, transfer.Size, transfer.Incoming)),
     };
 
     /// <summary>
@@ -741,47 +766,59 @@ public sealed class CourierPage : AppPage
     }
 
     /// <summary>Tapping a transfer: everything that can be done with its file, in a sheet.</summary>
-    private async Task MoreFor(string? path, string name)
+    private async Task MoreFor(Item? item, string name)
     {
-        if (path is null)
+        if (item is null)
             return;
+        var path = item.Path;
         var open = Tr.T("Open");
         var share = Tr.T("Share…");
         var folder = Tr.T("Show in folder");
         var copy = Tr.T("Copy full path");
         var choices = new List<SheetChoice>();
-        if (File.Exists(path))
+        if (!item.Many && File.Exists(path))
             choices.Add(new("i_external_link_m.png", open));
         choices.Add(new("i_share_2_m.png", share));
         choices.Add(new("i_folder_open_m.png", folder));
         choices.Add(new("i_copy_m.png", copy));
         var picked = await Choose(name, choices, Theme.TileFor(name));
         if (picked == open)
-            await OpenFile(path, name);
+            await OpenFile(item, name);
         else if (picked == share)
-            await ShareFile(path, name);
+            await ShareFile(item, name);
         else if (picked == folder)
-            await ShowInFolder(path);
+            await ShowInFolder(item);
         else if (picked == copy)
             await Clipboard.Default.SetTextAsync(path);
     }
 
-    /// <summary>The files a path holds: itself, or the files in it (at most 100) for a folder.</summary>
-    private static List<string> FilesIn(string? path)
+    /// <summary>
+    /// The files an item holds (at most 100): its files, and the files in its folders. Courier's
+    /// half-received pieces (.portal-parts) are never among them.
+    /// </summary>
+    private static List<string> FilesIn(Item? item)
     {
-        if (path is null)
+        if (item is null)
             return [];
-        if (File.Exists(path))
-            return [path];
-        try
+        var files = new List<string>();
+        foreach (var part in item.Parts)
         {
-            return Directory.Exists(path) ? Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories).Take(100).ToList() : [];
+            try
+            {
+                if (File.Exists(part))
+                    files.Add(part);
+                else if (Directory.Exists(part))
+                    files.AddRange(Directory.EnumerateFiles(part, "*", SearchOption.AllDirectories)
+                                            .Where(file => !file.Contains("/.portal-parts/", StringComparison.Ordinal)).Take(100));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+            }
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
+        return files.Take(100).ToList();
     }
+
+    private Task OpenFile(Item? item, string name) => item is { Many: true } ? ShowInFolder(item) : OpenFile(item?.Path, name);
 
     private async Task OpenFile(string? path, string name)
     {
@@ -805,9 +842,9 @@ public sealed class CourierPage : AppPage
         }
     }
 
-    private async Task ShareFile(string? path, string name)
+    private async Task ShareFile(Item? item, string name)
     {
-        var files = FilesIn(path);
+        var files = FilesIn(item);
         if (files.Count == 0)
         {
             await DisplayAlert(Tr.T("Courier"), Tr.T("This file is not there any more."), Tr.T("OK"));
@@ -828,6 +865,8 @@ public sealed class CourierPage : AppPage
         }
     }
 
+    private Task ShowInFolder(Item? item) => ShowInFolder(item is null ? null : item.Many ? item.Path + "/" : item.Path);
+
     /// <summary>
     /// Open the folder a file is in (a folder itself), in the phone's Files app. Only folders in the shared
     /// storage (Download and the like) can be shown; for others, and when no app takes it, the
@@ -837,7 +876,7 @@ public sealed class CourierPage : AppPage
     {
         if (path is null)
             return;
-        var folder = Directory.Exists(path) ? path.TrimEnd('/') : Path.GetDirectoryName(path);
+        var folder = path.EndsWith('/') || Directory.Exists(path) ? path.TrimEnd('/') : Path.GetDirectoryName(path);
         if (folder is null)
             return;
         var root = global::Android.OS.Environment.ExternalStorageDirectory?.AbsolutePath ?? "/storage/emulated/0";
@@ -859,6 +898,20 @@ public sealed class CourierPage : AppPage
                 catch (global::Android.Content.ActivityNotFoundException)
                 {
                 }
+            }
+            // Some phones' Files apps take only their own start screen: open that, on the phone's storage.
+            try
+            {
+                var intent = new global::Android.Content.Intent(global::Android.Content.Intent.ActionView);
+                intent.SetDataAndType(global::Android.Net.Uri.Parse("content://com.android.externalstorage.documents/root/primary"), "vnd.android.document/root");
+                intent.AddFlags(global::Android.Content.ActivityFlags.NewTask);
+                App.LeavingOnPurpose();
+                global::Android.App.Application.Context.StartActivity(intent);
+                await DisplayAlert(Tr.T("Show in folder"), Tr.T("The file is in:\n{0}", folder), Tr.T("OK"));
+                return;
+            }
+            catch (global::Android.Content.ActivityNotFoundException)
+            {
             }
         }
         await DisplayAlert(Tr.T("Show in folder"), Tr.T("The file is in:\n{0}", folder), Tr.T("OK"));

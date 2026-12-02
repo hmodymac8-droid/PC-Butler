@@ -68,6 +68,8 @@ public sealed class PortalTransfer
     public string Note { get; internal set; } = "";
     /// <summary>Where the received files ended up; for a transfer that sent, the one file or folder sent ("" when several were).</summary>
     public string Path { get; internal set; } = "";
+    /// <summary>Each file or folder the transfer is made of, where it is on this side (received: where it landed); empty until known.</summary>
+    public IReadOnlyList<string> Paths { get; internal set; } = [];
     public long Done => Interlocked.Read(ref done);
     public bool Cancelled => Volatile.Read(ref cancelled) != 0;
     public bool Running => State is "waiting" or "active";
@@ -193,7 +195,11 @@ public sealed class PortalRequest
 public sealed record PortalLogEntry(
     [property: JsonPropertyName("time")] string Time, [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("size")] long Size, [property: JsonPropertyName("incoming")] bool Incoming,
-    [property: JsonPropertyName("device")] string Device, [property: JsonPropertyName("path")] string Path);
+    [property: JsonPropertyName("device")] string Device, [property: JsonPropertyName("path")] string Path)
+{
+    /// <summary>Each file or folder of a transfer of several (Path is then their folder); null in entries from before 2.1.3.</summary>
+    [JsonPropertyName("paths")] public IReadOnlyList<string>? Paths { get; init; }
+}
 
 /// <summary>
 /// Courier: files between PCs running PC Butler on different networks, across the internet.
@@ -608,7 +614,7 @@ public sealed partial class PortalNode
         var transfer = new PortalTransfer
         {
             Id = NewId(), Name = tops.Count == 1 ? tops[0] : $"{tops[0]} +{tops.Count - 1}", Size = files.Sum(file => file.Size), Files = files.Count,
-            Incoming = false, State = "waiting", Peer = peer.Name, PeerId = peer.Id, Path = sources.Count == 1 ? sources[0] : "",
+            Incoming = false, State = "waiting", Peer = peer.Name, PeerId = peer.Id, Path = sources.Count == 1 ? sources[0] : "", Paths = sources,
         };
         lock (gate)
             transfers.Add(transfer);
@@ -770,7 +776,8 @@ public sealed partial class PortalNode
                 while (offset < size);
             }
             transfer.State = "done";
-            Portal.AddToLog(new PortalLogEntry(DateTime.Now.ToString("yyyy-MM-dd HH:mm"), transfer.Name, transfer.Size, false, transfer.Peer, transfer.Path));
+            Portal.AddToLog(new PortalLogEntry(DateTime.Now.ToString("yyyy-MM-dd HH:mm"), transfer.Name, transfer.Size, false, transfer.Peer, transfer.Path)
+                            { Paths = transfer.Paths.Count > 1 ? transfer.Paths : null });
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested)
         {
@@ -1302,8 +1309,10 @@ public sealed partial class PortalNode
                 if (job.Finished.Count == job.Files.Count)
                 {
                     job.Transfer.State = "done";
+                    job.Transfer.Paths = job.Tops.Values.ToList();
                     job.Transfer.Path = job.Tops.Count == 1 ? job.Tops.Values.First() : job.Root;
-                    Portal.AddToLog(new PortalLogEntry(DateTime.Now.ToString("yyyy-MM-dd HH:mm"), job.Transfer.Name, job.Transfer.Size, true, job.Transfer.Peer, job.Transfer.Path));
+                    Portal.AddToLog(new PortalLogEntry(DateTime.Now.ToString("yyyy-MM-dd HH:mm"), job.Transfer.Name, job.Transfer.Size, true, job.Transfer.Peer, job.Transfer.Path)
+                                    { Paths = job.Tops.Count > 1 ? job.Transfer.Paths : null });
                     Log.Info($"Courier received {job.Transfer.Name} from {job.Transfer.Peer}");
                     Raise();
                     Received?.Invoke(job.Transfer);
