@@ -1035,6 +1035,13 @@ public partial class App : Application
         Notify("Text from {0} is on the clipboard: {1}", [peer, start]);
     }
 
+    /// <summary>A picture (a screenshot, mostly) from a PC or phone is on the clipboard now: a notification says so.</summary>
+    public void ClipboardPictureArrived(string peer)
+    {
+        if (!exiting)
+            Notify("A picture from {0} is on the clipboard: press Ctrl+V to paste it.", [peer]);
+    }
+
     /// <summary>Files from another PC arrived: a notification says so, and a click on it shows them.</summary>
     public void PortalReceived(PortalTransfer transfer) => Dispatcher.BeginInvoke(() =>
     {

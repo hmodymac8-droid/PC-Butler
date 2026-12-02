@@ -56,6 +56,9 @@ public class MainActivity : MauiAppCompatActivity
         if (!hasFocus)
             return;
         _ = ClipboardSync.CheckCopied();
+#if !PLAY_STORE
+        _ = ScreenshotWatcher.AskOnce();
+#endif
         ClipBubble.CameBack();
     }
 

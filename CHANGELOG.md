@@ -3,6 +3,10 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.1.2
+
+- Screenshots go across with clipboard sharing: with "Share the clipboard" on in Courier, a screenshot you take on the PC (Print Screen, Win+Shift+S or the Snipping Tool), or any picture you copy, lands on the clipboard of your connected PCs and phones, ready to paste, with a notification. A screenshot taken on a phone goes to the connected PCs' clipboards the same way: press Ctrl+V there. The phone asks once for access to its photos to notice new screenshots (the Google Play version of the phone app only receives them). Needs the phone app 1.2.13 or later.
+
 ## 2.1.1
 
 - Clipboard sharing now sends files too: with "Share the clipboard" on in Courier, files and folders you copy in File Explorer (Ctrl+C) go to your connected phones by themselves and are saved in the phone's Download/PC Butler Courier folder, with a notification when they arrive. Copying the same files again does not send them twice. Connected PCs are left alone (a copy there is usually just for pasting into another folder), and very big copies (over 2 GB or 500 files) are not sent by themselves: use Courier's page for those. Needs the phone app 1.2.12 or later (Help & about, Get the phone app).
