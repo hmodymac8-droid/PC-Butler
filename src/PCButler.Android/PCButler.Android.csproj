@@ -32,19 +32,21 @@
     <Compile Include="..\PCButler.Core\AppInfo.cs" Link="Core\AppInfo.cs" />
     <Compile Include="..\PCButler.Core\Tr.cs" Link="Core\Tr.cs" />
     <Compile Include="..\PCButler.Core\Config.cs" Link="Core\Config.cs" />
-    <Compile Include="..\PCButler.Core\Sorter.cs" Link="Core\Sorter.cs" />
-    <Compile Include="..\PCButler.Core\DriveMover.cs" Link="Core\DriveMover.cs" />
-    <Compile Include="..\PCButler.Core\Portal.cs" Link="Core\Portal.cs" />
-    <Compile Include="..\PCButler.Core\PortalDht.cs" Link="Core\PortalDht.cs" />
-    <Compile Include="..\PCButler.Core\PortalInternet.cs" Link="Core\PortalInternet.cs" />
-    <Compile Include="..\PCButler.Core\PortalLan.cs" Link="Core\PortalLan.cs" />
-    <Compile Include="..\PCButler.Core\PortalNat.cs" Link="Core\PortalNat.cs" />
-    <Compile Include="..\PCButler.Core\PortalSaved.cs" Link="Core\PortalSaved.cs" />
-    <Compile Include="..\PCButler.Core\PortalServer.cs" Link="Core\PortalServer.cs" />
-    <Compile Include="..\PCButler.Core\PortalTunnel.cs" Link="Core\PortalTunnel.cs" />
-    <Compile Include="..\PCButler.Core\Vault.cs" Link="Core\Vault.cs" />
-    <Compile Include="..\PCButler.Core\Duplicates.cs" Link="Core\Duplicates.cs" />
-    <Compile Include="..\PCButler.Core\Storage.cs" Link="Core\Storage.cs" />
+    <Compile Include="..\PCButler.Core\Settings.cs" Link="Core\Settings.cs" />
+    <Compile Include="..\PCButler.Core\CrossProcess.cs" Link="Core\CrossProcess.cs" />
+    <Compile Include="..\PCButler.Core.Files\Sorter.cs" Link="Core\Sorter.cs" />
+    <Compile Include="..\PCButler.Core.Files\DriveMover.cs" Link="Core\DriveMover.cs" />
+    <Compile Include="..\PCButler.Core.Portal\Portal.cs" Link="Core\Portal.cs" />
+    <Compile Include="..\PCButler.Core.Portal\PortalDht.cs" Link="Core\PortalDht.cs" />
+    <Compile Include="..\PCButler.Core.Portal\PortalInternet.cs" Link="Core\PortalInternet.cs" />
+    <Compile Include="..\PCButler.Core.Portal\PortalLan.cs" Link="Core\PortalLan.cs" />
+    <Compile Include="..\PCButler.Core.Portal\PortalNat.cs" Link="Core\PortalNat.cs" />
+    <Compile Include="..\PCButler.Core.Portal\PortalSaved.cs" Link="Core\PortalSaved.cs" />
+    <Compile Include="..\PCButler.Core.Portal\PortalServer.cs" Link="Core\PortalServer.cs" />
+    <Compile Include="..\PCButler.Core.Portal\PortalTunnel.cs" Link="Core\PortalTunnel.cs" />
+    <Compile Include="..\PCButler.Core.Files\Vault.cs" Link="Core\Vault.cs" />
+    <Compile Include="..\PCButler.Core.Files\Duplicates.cs" Link="Core\Duplicates.cs" />
+    <Compile Include="..\PCButler.Core.Files\Storage.cs" Link="Core\Storage.cs" />
     <EmbeddedResource Include="..\PCButler.Core\Translations\ar.json" LogicalName="PCButler.Core.ar.json" />
   </ItemGroup>
 
