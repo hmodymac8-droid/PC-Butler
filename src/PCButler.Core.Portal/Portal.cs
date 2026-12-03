@@ -199,6 +199,14 @@ public sealed record PortalLogEntry(
 {
     /// <summary>Each file or folder of a transfer of several (Path is then their folder); null in entries from before 2.1.3.</summary>
     [JsonPropertyName("paths")] public IReadOnlyList<string>? Paths { get; init; }
+
+    // Compared by what the lists hold, not which list: each read of the log makes new ones, and an entry of
+    // several files would otherwise never equal itself (it could not be removed, and the list was redrawn every second).
+    public bool Equals(PortalLogEntry? other) =>
+        other is not null && Time == other.Time && Name == other.Name && Size == other.Size && Incoming == other.Incoming
+        && Device == other.Device && Path == other.Path && (Paths ?? []).SequenceEqual(other.Paths ?? []);
+
+    public override int GetHashCode() => HashCode.Combine(Time, Name, Size, Incoming, Device, Path);
 }
 
 /// <summary>
@@ -237,6 +245,8 @@ public sealed partial class PortalNode
         public readonly Dictionary<string, string> Tops = new(StringComparer.OrdinalIgnoreCase);
         public readonly HashSet<int> Finished = [];
         public readonly SemaphoreSlim Gate = new(1, 1);
+        /// <summary>When the sender was last heard from (accepted, or a piece came), for giving up on one that went away.</summary>
+        public long LastHeard = Environment.TickCount64;
         /// <summary>Where it is written: the receive folder.</summary>
         public required string Root { get; init; }
     }
@@ -390,6 +400,26 @@ public sealed partial class PortalNode
             foreach (var job in jobs.Values.Where(job => job.State == "pending" && DateTime.UtcNow - job.Asked > RequestLife))
             {
                 (job.State, job.Transfer.State, changed) = ("refused", "refused", true);
+            }
+            // A transfer being received whose sender went away (closed, asleep, its path gone) and never said so:
+            // after ten minutes without a piece it stops, instead of showing "receiving" for ever.
+            foreach (var job in jobs.Values.Where(job => job.State == "accepted" && job.Transfer.State == "active"))
+            {
+                if (job.Transfer.Paused || job.Transfer.PausedThere)
+                    job.LastHeard = Environment.TickCount64; // held on purpose: the ten minutes count from when it goes on
+                if (Environment.TickCount64 - job.LastHeard <= 10 * 60_000)
+                    continue;
+                if (!job.Gate.Wait(0))
+                    continue; // a piece is arriving right now
+                try
+                {
+                    (job.Transfer.State, job.Transfer.Note, changed) = ("failed", Tr.T("the other PC stopped sending"), true);
+                    DeleteParts(job);
+                }
+                finally
+                {
+                    job.Gate.Release();
+                }
             }
             lock (gate)
             {
@@ -1195,6 +1225,7 @@ public sealed partial class PortalNode
         if (!jobs.TryGetValue(requestId, out var job) || job.State != "pending")
             return;
         (job.State, job.Transfer.State) = ("accepted", "active");
+        job.LastHeard = Environment.TickCount64;
         Raise();
     }
 
@@ -1241,6 +1272,7 @@ public sealed partial class PortalNode
         }
         var (path, size) = job.Files[index];
         await job.Gate.WaitAsync(context.Aborted);
+        job.LastHeard = Environment.TickCount64;
         try
         {
             if (job.Finished.Contains(index))
@@ -1303,8 +1335,22 @@ public sealed partial class PortalNode
             if (length == size)
             {
                 var destination = Destination(job, path);
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(destination)!);
-                File.Move(partFile, destination);
+                try
+                {
+                    Directory.CreateDirectory(System.IO.Path.GetDirectoryName(destination)!);
+                    File.Move(partFile, destination);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // Said to the sender too: answered with an error, it would send the piece again, find it all
+                    // here and count the file as delivered, though it never reached its place.
+                    Log.Warning($"Courier: could not put {destination} in place: {error.Message}");
+                    (job.Transfer.State, job.Transfer.Note) = ("failed", error.Message);
+                    DeleteParts(job);
+                    Raise();
+                    await Json(context, 410, new { });
+                    return;
+                }
                 job.Finished.Add(index);
                 if (job.Finished.Count == job.Files.Count)
                 {
@@ -1322,6 +1368,7 @@ public sealed partial class PortalNode
         }
         finally
         {
+            job.LastHeard = Environment.TickCount64;
             job.Gate.Release();
         }
     }

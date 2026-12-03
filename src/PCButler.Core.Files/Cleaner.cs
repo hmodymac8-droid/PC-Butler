@@ -236,9 +236,10 @@ public static class Cleaner
         try
         {
             foreach (var sub in Directory.GetDirectories(folder))
-                if (!IsLink(sub))
+                if (!IsLink(sub) && !SkipDirs.Contains(Path.GetFileName(sub)))
                     RemoveEmptyBelow(sub, isRoot: false);
-            if (!isRoot)
+            // A folder made in the last day may be one a program (an installer, say) is about to use, as files are kept too.
+            if (!isRoot && Directory.GetCreationTimeUtc(folder) < DateTime.UtcNow.AddHours(-MinAgeHours))
                 Directory.Delete(folder); // only succeeds when it is empty
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

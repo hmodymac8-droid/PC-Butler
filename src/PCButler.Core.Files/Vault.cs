@@ -583,7 +583,11 @@ public sealed class Vault
         {
             if (ReadFully(reader, lengthBytes) < 4)
                 throw new VaultException(Tr.T("{0} is damaged (cut short).", item.Name));
-            var sealedChunk = new byte[BinaryPrimitives.ReadUInt32LittleEndian(lengthBytes)];
+            // A damaged length must not ask for gigabytes of memory: a chunk is never bigger than one sealed chunk.
+            var size = BinaryPrimitives.ReadUInt32LittleEndian(lengthBytes);
+            if (size is < TagSize or > Chunk + TagSize)
+                throw new VaultException(Tr.T("{0} is damaged.", item.Name));
+            var sealedChunk = new byte[size];
             if (ReadFully(reader, sealedChunk) < sealedChunk.Length)
                 throw new VaultException(Tr.T("{0} is damaged (cut short).", item.Name));
             byte[]? chunk = null;

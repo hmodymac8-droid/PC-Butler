@@ -200,8 +200,12 @@ Check(scan.Count == 1 && scan[0].Files.Count == 2 && scan[0].Size == 8 && scan[0
       $"only files untouched for a day, never the program's own data ({scan[0].Files.Count} files, {scan[0].Size} bytes)");
 Check(Cleaner.Categories.Count == 8 && !Cleaner.ByKey("update_cache").Checked && Cleaner.ByKey("user_temp").Checked, "categories");
 foreach (var file in scan[0].Files) File.Delete(file);
+Directory.CreateDirectory(Path.Combine(junk, "new"));
+foreach (var old in new[] { Path.Combine(junk, "deep"), Path.Combine(junk, "deep", "er") })
+    Directory.SetCreationTimeUtc(old, DateTime.UtcNow.AddDays(-5));
 Cleaner.RemoveEmptyFolders([junk]);
-Check(Directory.Exists(junk) && !Directory.Exists(Path.Combine(junk, "deep")) && Directory.Exists(Path.Combine(junk, "PCButler")), "emptied folders go, the root stays");
+Check(Directory.Exists(junk) && !Directory.Exists(Path.Combine(junk, "deep")) && Directory.Exists(Path.Combine(junk, "PCButler"))
+      && Directory.Exists(Path.Combine(junk, "new")), "emptied folders go, the root and folders made today stay");
 
 // ---------------------------------------------------------------- booster (read-only checks)
 Section("booster");

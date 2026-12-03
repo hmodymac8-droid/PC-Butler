@@ -695,7 +695,8 @@ public sealed class PortalLink : IDisposable
             }
             try
             {
-                await Task.Delay(10, stopping.Token);
+                // With nothing being sent, a tenth of a second is plenty: waking 64 times a second all day costs power for nothing.
+                await Task.Delay(streams.IsEmpty ? 100 : 10, stopping.Token);
             }
             catch (OperationCanceledException)
             {

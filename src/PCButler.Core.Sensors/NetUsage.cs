@@ -121,6 +121,13 @@ public static class NetUsageLog
         }
         Save();
     }
+
+    /// <summary>Forget what was read, so the next look reads the file again (the agent records; a tool only shows).</summary>
+    public static void Reload()
+    {
+        lock (Gate)
+            (days, dirty) = (null, false);
+    }
 }
 
 /// <summary>

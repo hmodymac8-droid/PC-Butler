@@ -221,6 +221,7 @@ public sealed class BenchmarkPage : Page
     private void ShowUsage()
     {
         usageShown = DateTime.Now;
+        AppUsageLog.Reload(); // the background agent records and saves it: read what it wrote since
         var cores = Environment.ProcessorCount;
         var (first, last) = Period();
         usageRows = AppUsageLog.Report(first, last);
@@ -286,6 +287,8 @@ public sealed class BenchmarkPage : Page
     {
         if (AppUsageLog.FirstDay is null || !Ui.Ask("Clear", Ui.T("Forget everything recorded about what each app used?")))
             return;
+        // The agent holds the record in memory too, and would write it all back.
+        AgentLink.Send("clear-app-usage");
         AppUsageLog.Clear();
         ShowUsage();
     }

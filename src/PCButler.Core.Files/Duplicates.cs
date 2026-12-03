@@ -97,16 +97,22 @@ public static partial class Duplicates
     /// <summary>How a file is read to compare contents: by its path, or on the phone, through the folder the user chose.</summary>
     public static Func<string, Stream> OpenFile { get; set; } = File.OpenRead;
 
-    private static string FileHash(string path, CancellationToken cancel)
+    /// <summary>How much of a file is read first: files that already differ there are never read in full.</summary>
+    private const int ProbeSize = 64 * 1024;
+
+    /// <summary>The SHA-256 of the file, or of its first <paramref name="limit"/> bytes.</summary>
+    private static string FileHash(string path, CancellationToken cancel, long limit = long.MaxValue)
     {
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         using var file = OpenFile(path);
-        var buffer = new byte[ChunkSize];
+        var buffer = new byte[(int)Math.Min(ChunkSize, limit)];
         int read;
-        while ((read = file.Read(buffer, 0, buffer.Length)) > 0)
+        long left = limit;
+        while (left > 0 && (read = file.Read(buffer, 0, (int)Math.Min(buffer.Length, left))) > 0)
         {
             cancel.ThrowIfCancellationRequested();
             sha.AppendData(buffer, 0, read);
+            left -= read;
         }
         return Convert.ToHexString(sha.GetHashAndReset());
     }
@@ -190,19 +196,43 @@ public static partial class Duplicates
         switch (mode)
         {
             case "content":
-                // A unique size can't have a twin, so only same-size files are hashed.
-                var candidates = files.GroupBy(entry => entry.Size).Where(same => same.Count() > 1)
-                                      .SelectMany(same => same).ToList();
-                for (var done = 1; done <= candidates.Count; done++)
+                // A unique size can't have a twin, so only same-size files are looked at. Their first 64 KB
+                // come first: files that differ there (most videos and photos of one size) are never read in full.
+                var sameSize = files.GroupBy(entry => entry.Size).Where(same => same.Count() > 1)
+                                    .SelectMany(same => same).ToList();
+                var starts = new Dictionary<string, List<DuplicateEntry>>(StringComparer.Ordinal);
+                for (var done = 1; done <= sameSize.Count; done++)
                 {
-                    var entry = candidates[done - 1];
-                    progress?.Invoke("Comparing contents… {0} of {1} ({2}%)", [done, candidates.Count, 100 * done / candidates.Count]);
+                    var entry = sameSize[done - 1];
+                    progress?.Invoke("Comparing contents… {0} of {1} ({2}%)", [done, sameSize.Count, 50 * done / sameSize.Count]);
                     try
                     {
-                        Put($"{entry.Size}:{FileHash(entry.Path, cancel)}", entry);
+                        var key = $"{entry.Size}:{FileHash(entry.Path, cancel, ProbeSize)}";
+                        if (!starts.TryGetValue(key, out var alike))
+                            starts[key] = alike = [];
+                        alike.Add(entry);
                     }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                     {
+                    }
+                }
+                var candidates = starts.Where(pair => pair.Value.Count > 1).ToList();
+                var total = candidates.Sum(pair => pair.Value.Count);
+                var compared = 0;
+                foreach (var (start, alike) in candidates)
+                {
+                    foreach (var entry in alike)
+                    {
+                        compared++;
+                        progress?.Invoke("Comparing contents… {0} of {1} ({2}%)", [compared, total, 50 + 50 * compared / total]);
+                        try
+                        {
+                            // A file no bigger than what was read is already hashed whole.
+                            Put(entry.Size <= ProbeSize ? start : $"{entry.Size}:{FileHash(entry.Path, cancel)}", entry);
+                        }
+                        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                        {
+                        }
                     }
                 }
                 break;

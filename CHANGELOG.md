@@ -3,6 +3,22 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.1.5
+
+- Faster and lighter in the background: the background agent no longer reads and parses the settings file every few seconds (only when it changes), the companion gives memory back every few minutes instead of every 30 seconds, the performance overlay reads the graphics card only while a game (or the Benchmark tool) is shown instead of all the time, and Courier's link wakes 10 times a second instead of about 64 while nothing is being sent.
+- Duplicates (Same content) is much faster on big folders: files of the same size are compared by their first 64 KB first, and only those that still match are read in full.
+- Clipboard: pinning, tagging, locking or removing an item from the clipboard list no longer gets lost when something was copied meanwhile. Locking such an item used to leave its text unencrypted on disk.
+- Settings and History are written safely: a crash or power cut while saving can no longer leave them cut short (which lost every undo and Recycle Bin restore).
+- Sorter: undoing a move that fails (the file is in use) no longer records a wrong name, so trying again works.
+- Cleaner: empty folders made in the last day (an installer's work folder, say) are left alone, like new files, and PC Butler's own folders are never touched.
+- Booster now shows a Boost that switched on by itself or from the tray icon, and its button switches that one off, instead of quietly undoing it underneath.
+- Benchmark and Internet show what was recorded while they are open, and Clear no longer comes back a few minutes later.
+- Resume yesterday keeps noting what is open after a shutdown you called off (it used to stop until the next restart).
+- Help & about: a new version found there now also appears in the tray icon's menu.
+- Courier: a transfer being received whose sender went away stops after ten minutes instead of showing "receiving" for ever; a file that can't be put in place (a name already taken) now fails on both PCs instead of showing as sent; history entries of several files can be removed, and the list no longer redraws every second.
+- Search: names starting with Korean, Chinese or full-width characters sort in the right place, and opening search no longer rebuilds the name order each time because of them.
+- Scan LAN no longer fails on a PPPoE or single-address VPN connection; the vault says a damaged file is damaged instead of crashing; one failing background task no longer holds up the others.
+
 ## 2.1.4
 
 - Clipboard sharing no longer loses what you copied on the PC. Before text or a picture from a phone or another PC replaces this PC's clipboard, what was on it is saved in clipboard history first, even when clipboard history is off and even for passwords a password manager marked private (they stay on this PC and are never sent). Clipboard history also keeps what was already copied when PC Butler starts, so a copy made before the program was open is not missed.

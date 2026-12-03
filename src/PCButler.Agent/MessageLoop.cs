@@ -133,8 +133,18 @@ internal sealed class MessageLoop : SynchronizationContext
         {
             if (message == Posted)
             {
+                // Each on its own: one that fails must not leave the others waiting for the next message.
                 while (queue.TryDequeue(out var item))
-                    item.Callback(item.State);
+                {
+                    try
+                    {
+                        item.Callback(item.State);
+                    }
+                    catch (Exception error) when (error is not OutOfMemoryException)
+                    {
+                        PCButler.Core.Log.Error($"Agent: {error}");
+                    }
+                }
                 return IntPtr.Zero;
             }
             if (message == WM_TIMER && timers.TryGetValue((nuint)wParam, out var tick))

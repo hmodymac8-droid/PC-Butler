@@ -176,7 +176,7 @@ public sealed class BoosterPage : Page
 
     private void ShowBoost()
     {
-        var state = BoostMode.Active;
+        var state = BoostMode.Current(); // also a Boost the background agent switched on
         var key = state is null ? "" : state.Started + state.Processes.Count + state.Auto;
         if (key == shownBoost)
             return;
@@ -232,6 +232,16 @@ public sealed class BoosterPage : Page
             if (BoostMode.Active is not null)
             {
                 await Task.Run(BoostMode.Stop);
+            }
+            else if (File.Exists(BoostMode.StatePath))
+            {
+                // The background agent's Boost: it switches it off itself, so it knows it is off. Starting a new one
+                // here would quietly undo it underneath the agent instead.
+                await Task.Run(() =>
+                {
+                    if (!AgentLink.Running || AgentLink.Send("boost-off", 20000) is null)
+                        BoostMode.Stop();
+                });
             }
             else
             {

@@ -63,10 +63,13 @@ internal sealed class Agent
         if (shortcuts.ApplyClipboard(config.Clipboard) is { } clipboardError)
             Log.Warning($"Clipboard manager: {clipboardError}");
         // Windows is about to shut down or restart: note once more what is open, for Resume yesterday.
-        loop.Listen((message, _, _) =>
+        loop.Listen((message, wParam, _) =>
         {
             if (message == WM_QUERYENDSESSION && ConfigStore.Load().ResumeSession)
                 SessionRestore.Freeze();
+            // The shutdown was cancelled: what is open keeps being noted, or the next start would reopen an old list.
+            else if (message == WM_ENDSESSION && wParam == IntPtr.Zero)
+                SessionRestore.Thaw();
             return false;
         });
         StartBackground();
@@ -85,7 +88,7 @@ internal sealed class Agent
         loop.Every(TimeSpan.FromMinutes(1), () =>
         {
             if (!exiting)
-                Companion(ConfigStore.Load());
+                Companion(ConfigStore.Snapshot());
         });
         loop.Every(TimeSpan.FromMinutes(5), Memory.Trim);
         loop.Run();
@@ -353,6 +356,20 @@ internal sealed class Agent
             case "config-changed":
                 loop.Post(QueueReapply);
                 return "ok";
+            case "clear-app-usage":
+                AppUsageLog.Clear();
+                return "ok";
+            case "clear-net-usage":
+                NetUsageLog.Clear();
+                return "ok";
+            case "boost-off":
+                // Booster's button, for a Boost switched on here (automatically, or from the tray).
+                if (BoostMode.Stop() is not null)
+                    loop.Post(() => Notify("Boost is off: everything is back as it was."));
+                return "ok";
+            case "check-updates":
+                background.CheckUpdatesNow();
+                return "ok";
             case "exit":
                 loop.Post(Exit);
                 return "ok";
@@ -464,7 +481,7 @@ internal sealed class Agent
         usage.Updated += _ => loop.Post(ShowTip);
         usage.Alert += (message, arguments) => loop.Post(() =>
         {
-            if (ConfigStore.Load().UsageAlerts)
+            if (ConfigStore.Snapshot().UsageAlerts)
                 Notify(message, arguments);
         });
         // The same two-second tick watches for the programs that switch Boost on by themselves.
@@ -473,7 +490,7 @@ internal sealed class Agent
         {
             if (++ticks % 3 != 0 || exiting)
                 return;
-            var change = BoostMode.AutoCheck(ConfigStore.Load().Boost);
+            var change = BoostMode.AutoCheck(ConfigStore.Snapshot().Boost);
             if (change is null)
                 return;
             loop.Post(() =>
@@ -554,7 +571,7 @@ internal sealed class Agent
     private void WatchUsage()
     {
         var running = AdminHelper.Running;
-        if (running && !netAsked && ConfigStore.Load().CountAppTraffic)
+        if (running && !netAsked && ConfigStore.Snapshot().CountAppTraffic)
         {
             netAsked = true;
             Task.Run(() => AdminHelper.Send("net", ["on"], 10));
@@ -577,6 +594,7 @@ internal sealed class Agent
     // --- Resume yesterday ---
 
     private Timer? sessionTimer;
+    private int noting;
 
     private void StartResume()
     {
@@ -601,8 +619,17 @@ internal sealed class Agent
         if (on)
             sessionTimer = new Timer(_ =>
             {
-                if (!exiting)
+                // A slow look (Windows' process list can take a while) is never stacked up under the next one.
+                if (exiting || Interlocked.Exchange(ref noting, 1) == 1)
+                    return;
+                try
+                {
                     SessionRestore.Remember();
+                }
+                finally
+                {
+                    Volatile.Write(ref noting, 0);
+                }
             }, null, TimeSpan.FromSeconds(20), TimeSpan.FromMinutes(1));
     }
 

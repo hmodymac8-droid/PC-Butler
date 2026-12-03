@@ -7,7 +7,7 @@ public static class AppInfo
 {
     public const string Name = "PC Butler";
     /// <summary>Must match the tag of the GitHub release this is published as (v1.22.17).</summary>
-    public const string Version = "2.1.4";
+    public const string Version = "2.1.5";
     /// <summary>Where updates are looked for.</summary>
     public const string Repo = "hmodymac8-droid/PC-Butler";
     public const string ExeName = "PCButler.exe";
@@ -133,5 +133,35 @@ public static class Log
         {
             // Logging must never break the program.
         }
+    }
+}
+
+/// <summary>Writing a file so a crash or power cut part-way never leaves it cut short.</summary>
+public static class SafeFile
+{
+    /// <summary>
+    /// Write the text to a file beside it, then put that in its place. When Windows won't replace
+    /// the file (another program has it open without allowing that), it is written in place as before.
+    /// </summary>
+    public static void WriteAllText(string path, string text)
+    {
+        var temporary = path + ".tmp";
+        try
+        {
+            File.WriteAllText(temporary, text);
+            File.Move(temporary, path, overwrite: true);
+            return;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            try
+            {
+                File.Delete(temporary);
+            }
+            catch (Exception deleting) when (deleting is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+        File.WriteAllText(path, text);
     }
 }

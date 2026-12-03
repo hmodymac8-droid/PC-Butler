@@ -80,9 +80,10 @@ public sealed class UsageMonitor
                 Updated?.Invoke(sample);
                 CheckAlerts(sample);
             }
-            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+            // Whatever a listener fails with (Boost's automatic check writing its file, say), the readings go on.
+            catch (Exception error) when (error is not OutOfMemoryException)
             {
-                Log.Warning($"Usage reading failed: {error.Message}");
+                Log.Seldom("usage " + error.Message, TimeSpan.FromHours(1), $"WARNING Usage reading failed: {error.Message}");
             }
         }
     }
