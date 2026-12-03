@@ -3,6 +3,10 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.1.4
+
+- Clipboard sharing no longer loses what you copied on the PC. Before text or a picture from a phone or another PC replaces this PC's clipboard, what was on it is saved in clipboard history first, even when clipboard history is off and even for passwords a password manager marked private (they stay on this PC and are never sent). Clipboard history also keeps what was already copied when PC Butler starts, so a copy made before the program was open is not missed.
+
 ## 2.1.3
 
 - Phone app (Android 1.2.14): Share and Show in folder now work when several files arrive in one go. Share sends exactly the files that came (it used to try every file in the Courier folder, and failed), and Show in folder opens the folder they are in. Open, for several files, opens their folder. When the phone's Files app can't open a folder directly, it opens at the phone's storage and says which folder the files are in.
