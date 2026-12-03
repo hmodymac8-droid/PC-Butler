@@ -37,7 +37,12 @@ internal sealed class ClipRecorder : IDisposable
         settings = wanted;
         ClipboardHistory.Apply(wanted);
         if (wanted.Enabled && !listening)
+        {
             listening = AddClipboardFormatListener(loop.Handle);
+            // What was copied before PC Butler started (or before history was turned on) is kept too.
+            if (listening)
+                loop.After(TimeSpan.FromMilliseconds(300), Record);
+        }
         else if (!wanted.Enabled && listening)
         {
             RemoveClipboardFormatListener(loop.Handle);

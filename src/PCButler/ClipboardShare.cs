@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.IO;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PCButler.Core;
 
@@ -17,7 +18,9 @@ namespace PCButler;
 /// Pictures copied here (a screenshot with Print Screen or Win+Shift+S, mostly) go to every
 /// connected PC and phone's clipboard, and pictures they send land on this one. On while
 /// Courier's "Share the clipboard" setting is on. What password managers mark as private is
-/// never sent. Lives as long as the program.
+/// never sent. Before something from a PC or phone replaces this PC's clipboard, what was on it
+/// is saved in clipboard history first, so nothing copied here is ever lost. Lives as long as
+/// the program.
 /// </summary>
 public sealed class ClipboardShare
 {
@@ -58,6 +61,7 @@ public sealed class ClipboardShare
             return false;
         Application.Current.Dispatcher.BeginInvoke(() =>
         {
+            KeepCurrent(text);
             last = text;
             ignoreUntil = DateTime.Now.AddMilliseconds(800);
             for (var attempt = 0; attempt < 6; attempt++)
@@ -98,6 +102,7 @@ public sealed class ClipboardShare
         }
         Application.Current.Dispatcher.BeginInvoke(() =>
         {
+            KeepCurrent(null);
             last = PictureKey(bytes);
             ignoreUntil = DateTime.Now.AddMilliseconds(800);
             for (var attempt = 0; attempt < 6; attempt++)
@@ -119,6 +124,86 @@ public sealed class ClipboardShare
             Log.Warning($"A picture from {peer.Name} could not be put on the clipboard");
         });
         return true;
+    }
+
+    /// <summary>
+    /// Save what is on this PC's clipboard now in clipboard history, before a PC or phone's copy
+    /// replaces it. Done even with clipboard history off, and even for what a password manager
+    /// marked private (it stays on this PC and is never sent): otherwise a password copied here
+    /// and not pasted yet would be gone for good. Nothing is saved when the clipboard already
+    /// holds the text that is arriving.
+    /// </summary>
+    private static void KeepCurrent(string? arriving)
+    {
+        ClipEntry? entry;
+        try
+        {
+            entry = Current();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+                                          or InvalidOperationException or FileFormatException or COMException or ExternalException)
+        {
+            Log.Warning($"Clipboard sharing: what was on the clipboard could not be saved first: {error.Message}");
+            return;
+        }
+        if (entry is null || (arriving is not null && entry.Kind == "text" && entry.Text == arriving))
+            return;
+        var settings = ConfigStore.Load().Clipboard;
+        ClipboardHistory.KeepOnDisk = settings.KeepOnDisk;
+        ClipboardHistory.Add(entry, settings.Limit);
+        Log.Info($"Clipboard sharing: the {entry.Kind} on the clipboard was saved in clipboard history before a copy from another device replaced it");
+    }
+
+    /// <summary>What is on the clipboard now, as a clipboard history item (a picture's PNG is written beside the history); null when empty.</summary>
+    private static ClipEntry? Current()
+    {
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            try
+            {
+                if (Clipboard.ContainsFileDropList())
+                {
+                    var files = Clipboard.GetFileDropList().Cast<string>().Where(path => path.Length > 0).ToList();
+                    return files.Count > 0 ? new ClipEntry { Kind = "files", Files = files } : null;
+                }
+                if (Clipboard.ContainsText())
+                {
+                    var text = Clipboard.GetText();
+                    return string.IsNullOrWhiteSpace(text) || text.Length > ClipboardHistory.MaxText ? null : new ClipEntry { Kind = "text", Text = text };
+                }
+                BitmapSource? picture = null;
+                byte[]? png = null;
+                if (Clipboard.GetData("PNG") is MemoryStream given && given.Length > 0)
+                {
+                    png = given.ToArray();
+                    using var stream = new MemoryStream(png);
+                    picture = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+                }
+                else if (Clipboard.ContainsImage())
+                    picture = Clipboard.GetImage();
+                return picture is null ? null : PictureEntry(picture, png);
+            }
+            catch (Exception error) when (error is COMException or ExternalException)
+            {
+                Thread.Sleep(50); // another program has the clipboard open
+            }
+        }
+        return null;
+    }
+
+    /// <summary>A picture as a clipboard history item, fingerprinted by its pixels as the history does, its PNG saved unless already kept.</summary>
+    private static ClipEntry PictureEntry(BitmapSource picture, byte[]? png)
+    {
+        var pixels = new FormatConvertedBitmap(picture, PixelFormats.Bgra32, null, 0);
+        var bgra = new byte[pixels.PixelWidth * pixels.PixelHeight * 4];
+        pixels.CopyPixels(bgra, pixels.PixelWidth * 4, 0);
+        var entry = new ClipEntry { Kind = "image", Width = pixels.PixelWidth, Height = pixels.PixelHeight };
+        entry.Hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bgra));
+        if (ClipboardHistory.Entries.Any(known => known.Kind == "image" && known.Hash == entry.Hash))
+            return entry; // already kept: it just moves to the top
+        Directory.CreateDirectory(ClipboardHistory.ImageFolder);
+        File.WriteAllBytes(entry.ImageFile, png ?? Png(picture));
+        return entry;
     }
 
     private static readonly byte[] PngStart = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
