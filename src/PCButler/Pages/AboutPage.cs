@@ -98,7 +98,7 @@ public sealed class AboutPage : Page
         if (newer is null)
             return;
         if (update?.Version != newer.Version && App.Current.Background.Update?.Version != newer.Version)
-            App.Current.Background.CheckUpdatesNow(); // so the tray menu offers it as well
+            Task.Run(() => AgentLink.Send("check-updates")); // the agent looks too, so its tray menu offers it as well
         update = newer;
         ShowUpdateState("A new version is ready", "Version {0} is available (you have {1}).", newer.Version, AppInfo.Version);
         Main.ShowBanner(Ui.T("Version {0} is available (you have {1}).", newer.Version, AppInfo.Version));

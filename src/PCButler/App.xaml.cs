@@ -493,6 +493,7 @@ public partial class App : Application
     private readonly Dictionary<string, string> applied = [];
     private bool courierLent;
     private long lastBusy = Environment.TickCount64;
+    private int lifetimeTicks;
 
     private void StartCompanionMode(string[] arguments)
     {
@@ -515,7 +516,7 @@ public partial class App : Application
         {
             if (exiting)
                 return;
-            if (AgentNeeds.Companion(ConfigStore.Load()) || Courier.Node is not null || courierLent
+            if (AgentNeeds.Companion(ConfigStore.Snapshot()) || Courier.Node is not null || courierLent
                 || Windows.OfType<Window>().Any(open => open.IsVisible))
                 lastBusy = Environment.TickCount64;
             else if (Environment.TickCount64 - lastBusy > TimeSpan.FromMinutes(2).TotalMilliseconds)
@@ -524,7 +525,9 @@ public partial class App : Application
                 ExitProgram();
                 return;
             }
-            if (!Windows.OfType<Window>().Any(open => open.IsActive))
+            // A full compacting collection costs processor time and the memory is touched again soon after,
+            // so it is given back every few minutes, not at each check.
+            if (++lifetimeTicks % 6 == 0 && !Windows.OfType<Window>().Any(open => open.IsActive))
                 Memory.Trim();
         };
         lifetime.Start();

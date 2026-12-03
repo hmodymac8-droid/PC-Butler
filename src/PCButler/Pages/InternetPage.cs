@@ -198,6 +198,7 @@ public sealed class InternetPage : Page
     private void ShowUsage()
     {
         var (first, last) = Period();
+        NetUsageLog.Reload(); // the background agent records and saves it: read what it wrote since
         var used = NetUsageLog.Between(first, last);
         var (sent, received) = (used.Sum(day => day.Use.Sent), used.Sum(day => day.Use.Received));
         var note = Main.Config.TrackInternet ? Ui.T("Over every network adapter") : Ui.T("The tracker is off.");
@@ -225,6 +226,8 @@ public sealed class InternetPage : Page
     {
         if (NetUsageLog.FirstDay is null || !Ui.Ask("Clear", Ui.T("Forget the record of how much went over the internet each day?")))
             return;
+        // The agent holds the record in memory too, and would write it all back.
+        AgentLink.Send("clear-net-usage");
         NetUsageLog.Clear();
         ShowUsage();
     }

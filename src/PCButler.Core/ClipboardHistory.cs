@@ -189,7 +189,8 @@ public static class ClipboardHistory
             Directory.CreateDirectory(Folder);
             var temporary = File_ + ".tmp";
             // What a locked item holds while it is unlocked stays in memory: only its sealed copy is written.
-            var written = Entries.Select(entry => entry.Locked
+            // The list as changed here: reading Entries again could reload the file and drop the change.
+            var written = (entries ?? Entries).Select(entry => entry.Locked
                 ? new ClipEntry
                 {
                     Id = entry.Id, Kind = entry.Kind, Width = entry.Width, Height = entry.Height, Time = entry.Time, Pinned = entry.Pinned, Tags = entry.Tags,
@@ -254,8 +255,16 @@ public static class ClipboardHistory
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// The list's own copy of an item. The background agent saves the file at every copy, and the
+    /// list is then read again, so an item a window got earlier may be a stale copy: a change made
+    /// to that one would be written nowhere.
+    /// </summary>
+    private static ClipEntry Current(ClipEntry entry) => Entries.Find(known => known.Id == entry.Id) ?? entry;
+
     public static void SetPinned(ClipEntry entry, bool pinned)
     {
+        entry = Current(entry);
         entry.Pinned = pinned;
         Save();
         Changed?.Invoke();
@@ -267,6 +276,7 @@ public static class ClipboardHistory
         tag = ClipEntry.CleanTag(tag);
         if (tag.Length == 0)
             return;
+        entry = Current(entry);
         entry.Tags.RemoveAll(old => old.Equals(tag, StringComparison.CurrentCultureIgnoreCase));
         if (on)
             entry.Tags.Add(tag);
@@ -283,6 +293,7 @@ public static class ClipboardHistory
     /// <summary>Move an item to the top, as when it is pasted again.</summary>
     public static void Touch(ClipEntry entry)
     {
+        entry = Current(entry);
         Entries.Remove(entry);
         entry.Time = DateTime.Now;
         Entries.Insert(0, entry);
@@ -315,6 +326,7 @@ public static class ClipboardHistory
     /// </summary>
     public static bool Lock(ClipEntry entry, string password)
     {
+        entry = Current(entry);
         if (password.Length == 0 || entry.Locked)
             return false;
         byte[] picture = [];
@@ -353,6 +365,7 @@ public static class ClipboardHistory
     /// </summary>
     public static bool Unlock(ClipEntry entry, string password)
     {
+        entry = Current(entry);
         if (!entry.Locked)
             return true;
         if (Unseal(entry.Sealed, password) is not { } content)
@@ -366,6 +379,7 @@ public static class ClipboardHistory
     /// <summary>Lock an unlocked item again: its content leaves memory, and the password is asked again.</summary>
     public static void Relock(ClipEntry entry)
     {
+        entry = Current(entry);
         if (!entry.Locked)
             return;
         (entry.Text, entry.Files, entry.Picture, entry.Open) = ("", [], null, false);
@@ -383,6 +397,7 @@ public static class ClipboardHistory
     /// <summary>Take the password off for good: the item is an ordinary one again. False for a wrong password.</summary>
     public static bool RemoveLock(ClipEntry entry, string password)
     {
+        entry = Current(entry);
         if (!Unlock(entry, password))
             return false;
         if (entry.Kind == "image" && entry.Picture is { } picture)
@@ -442,6 +457,7 @@ public static class ClipboardHistory
 
     private static void Forget(ClipEntry entry)
     {
+        entry = Current(entry);
         Entries.Remove(entry);
         if (entry.Kind == "image")
             TryDelete(entry.ImageFile);

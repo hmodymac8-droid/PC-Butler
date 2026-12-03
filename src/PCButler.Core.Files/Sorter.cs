@@ -77,7 +77,8 @@ public static class History
         {
             using var held = CrossProcess.Lock("history");
             Directory.CreateDirectory(AppInfo.DataDir);
-            File.WriteAllText(AppInfo.HistoryFile, JsonSerializer.Serialize(history, Options));
+            // Never cut short: a broken history file would lose every undo and every Recycle Bin restore.
+            SafeFile.WriteAllText(AppInfo.HistoryFile, JsonSerializer.Serialize(history, Options));
         }
     }
 
@@ -324,9 +325,10 @@ public static class Sorter
                     {
                         var parent = Path.GetDirectoryName(source)!;
                         Directory.CreateDirectory(parent);
-                        // Record where it actually landed in case the old name was taken.
-                        move[0] = UniqueDestination(parent, Path.GetFileName(source));
-                        File.Move(destination, move[0]);
+                        // Record where it actually landed in case the old name was taken (only once it is there).
+                        var back = UniqueDestination(parent, Path.GetFileName(source));
+                        File.Move(destination, back);
+                        move[0] = back;
                         move.Add("undone");
                         folders.Add(Path.GetDirectoryName(destination)!);
                     }

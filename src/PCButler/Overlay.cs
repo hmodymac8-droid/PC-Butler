@@ -274,7 +274,8 @@ public sealed class OverlayController
         }
 
         var usage = App.Current.Usage;
-        usage.WantGpu = true;
+        // The graphics card costs the most to read (nvidia-smi, Windows' counters): only while there is something to show it on.
+        usage.WantGpu = game || settings.Always || App.ToolRunning("benchmark");
         var sample = usage.Latest;
         var watched = game || settings.Always ? front : null;
         int? fps = watched is not null && counts is not null && counts.TryGetValue(watched.Pid, out var frames) ? frames : null;

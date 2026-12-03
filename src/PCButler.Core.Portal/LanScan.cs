@@ -124,6 +124,8 @@ public static class LanScanner
             prefix = 24;
             mask = IPAddress.Parse("255.255.255.0");
         }
+        if (prefix > 30)
+            return []; // a link to one address (PPPoE, a VPN): no neighbours to look for
         var start = Number(LanNetwork.Network(network.Address, mask));
         var count = (1u << (32 - prefix)) - 2;
         var hosts = new List<IPAddress>((int)count);

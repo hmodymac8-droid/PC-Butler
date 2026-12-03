@@ -444,7 +444,9 @@ public sealed class SearchIndex
     {
         var total = count;
         var live = new int[total - dead];
-        var prefixes = new long[live.Length];
+        // Unsigned: a name starting with a character from U+8000 up (Korean, much of Chinese) would otherwise
+        // come out negative and sort before "0", against CompareNames' order.
+        var prefixes = new ulong[live.Length];
         var used = 0;
         for (var row = 0; row < total && used < live.Length; row++)
         {
@@ -452,7 +454,7 @@ public sealed class SearchIndex
                 continue;
             live[used] = row;
             var key = Key(row);
-            long prefix = 0;
+            ulong prefix = 0;
             for (var index = 0; index < 4; index++)
                 prefix = (prefix << 16) | (index < key.Length ? key[index] : 0u);
             prefixes[used++] = prefix;

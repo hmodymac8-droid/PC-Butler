@@ -133,6 +133,13 @@ public static class SessionRestore
     /// <summary>Windows is shutting down: note once more, then keep that note for the next start.</summary>
     public static void Freeze() => Remember(last: true);
 
+    /// <summary>The shutdown was called off (a program with unsaved work stopped it): noting goes on.</summary>
+    public static void Thaw()
+    {
+        lock (Gate)
+            frozen = false;
+    }
+
     /// <summary>What was open before Windows last restarted, or null when there is nothing to resume.</summary>
     public static SessionSnapshot? Previous()
     {

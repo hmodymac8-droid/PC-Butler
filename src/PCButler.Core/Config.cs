@@ -304,6 +304,46 @@ public static class ConfigStore
         return config;
     }
 
+    private static readonly object SnapshotGate = new();
+    private static Config? snapshot;
+    private static (DateTime Written, long Length) snapshotStamp;
+    private static long snapshotTaken;
+
+    /// <summary>
+    /// The settings as they are on disk, for code that only reads them and asks often (the
+    /// background loops). The file is read and parsed again only when it changed (or a minute
+    /// has passed); otherwise the same object is returned, so it must never be changed: use
+    /// Load to change and Save settings.
+    /// </summary>
+    public static Config Snapshot()
+    {
+        var stamp = FileStamp(); // taken before reading, so a write in between is caught next time
+        lock (SnapshotGate)
+        {
+            if (snapshot is null || stamp == default || stamp != snapshotStamp
+                || Environment.TickCount64 - snapshotTaken > 60_000)
+            {
+                snapshot = Load();
+                snapshotStamp = stamp;
+                snapshotTaken = Environment.TickCount64;
+            }
+            return snapshot;
+        }
+    }
+
+    private static (DateTime, long) FileStamp()
+    {
+        try
+        {
+            var info = new FileInfo(AppInfo.ConfigFile);
+            return info.Exists ? (info.LastWriteTimeUtc, info.Length) : default;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return default;
+        }
+    }
+
     /// <summary>Write the settings, unless the file holds exactly these already (reading costs the disk nothing; writing does).</summary>
     public static void Save(Config config)
     {
@@ -318,8 +358,10 @@ public static class ConfigStore
         {
         }
         Directory.CreateDirectory(AppInfo.DataDir);
-        File.WriteAllText(AppInfo.ConfigFile, text);
+        SafeFile.WriteAllText(AppInfo.ConfigFile, text);
         held.Dispose();
+        lock (SnapshotGate)
+            snapshot = null;
         Saved?.Invoke();
     }
 

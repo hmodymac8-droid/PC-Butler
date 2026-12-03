@@ -84,6 +84,12 @@ public static class BoostMode
         }
     }
 
+    /// <summary>
+    /// Boost as it is now, whichever PC Butler process switched it on: this one's, or else the one
+    /// boost.json describes (the background agent's automatic or tray Boost, say).
+    /// </summary>
+    public static BoostState? Current() => Active ?? Load();
+
     /// <summary>Programs with a window, to choose the one to speed up from.</summary>
     public static List<WindowedProgram> WindowedPrograms()
     {

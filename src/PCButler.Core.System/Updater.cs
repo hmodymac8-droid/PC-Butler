@@ -185,7 +185,8 @@ public sealed class BackgroundService
         var lastRun = DateTime.MinValue;
         while (!stopping)
         {
-            var config = ConfigStore.Load(); // reread every tick so changes made in the window apply at once
+            // Changes made in a tool apply at once: the snapshot is read again whenever the file changed.
+            var config = ConfigStore.Snapshot();
             try
             {
                 CheckUpdates(config);
