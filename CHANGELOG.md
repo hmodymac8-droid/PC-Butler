@@ -3,6 +3,14 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.1.6
+
+- Phone app (Android 1.2.15): Sharing a big file (a video, say) from another app to PC Butler no longer freezes the app while it is copied: the copy happens in the background and Courier opens when it is ready.
+- Phone app (Android 1.2.15): Courier's page no longer redraws itself and reads the settings file every 0.7 seconds while another tab is shown, and clipboard sharing and the vault's lock timer no longer reread the settings each time they look (only when they changed).
+- Phone app (Android 1.2.15): Screenshot sharing looks only at the newest picture instead of listing the whole gallery each time a photo is added.
+- Phone app (Android 1.2.15): Courier's notification can no longer close the app if an update of it fails.
+- Phone app (Android 1.2.15): Saved snippets, the phone's Recycle Bin list, the Sorter's undo list and the History are written safely: closing the app or a dead battery while saving can no longer empty them (an emptied bin list left its files impossible to put back).
+
 ## 2.1.5
 
 - Faster and lighter in the background: the background agent no longer reads and parses the settings file every few seconds (only when it changes), the companion gives memory back every few minutes instead of every 30 seconds, the performance overlay reads the graphics card only while a game (or the Benchmark tool) is shown instead of all the time, and Courier's link wakes 10 times a second instead of about 64 while nothing is being sent.

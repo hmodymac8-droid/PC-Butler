@@ -126,17 +126,25 @@ public sealed class CourierService : Service
 
     private void Refresh()
     {
-        if (Courier.Node is null)
+        // On a timer's thread: anything thrown here would close the whole app, so a failed update is only skipped.
+        try
         {
-            StopSelf();
-            return;
+            if (Courier.Node is null)
+            {
+                StopSelf();
+                return;
+            }
+            var before = shown;
+            var notification = Make();
+            if (shown == before)
+                return; // the same words and progress: no need to wake the notification shade every second
+            var manager = (NotificationManager)GetSystemService(NotificationService)!;
+            manager.Notify(NotificationId, notification);
         }
-        var before = shown;
-        var notification = Make();
-        if (shown == before)
-            return; // the same words and progress: no need to wake the notification shade every second
-        var manager = (NotificationManager)GetSystemService(NotificationService)!;
-        manager.Notify(NotificationId, notification);
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            Log.Seldom("courier-notification", TimeSpan.FromHours(1), $"WARNING Courier's notification could not be updated: {error.Message}");
+        }
     }
 
     /// <summary>A button on the notification: it comes back to this service with its action and the transfer's ID.</summary>

@@ -135,7 +135,7 @@ public sealed class VaultPage : AppPage
         // Without use for the chosen time: locked, wherever the app is.
         Dispatcher.StartTimer(TimeSpan.FromSeconds(15), () =>
         {
-            var minutes = ConfigStore.Load().Vault.LockMinutes;
+            var minutes = ConfigStore.Snapshot().Vault.LockMinutes;
             if (vault is not null && !busy && minutes > 0 && DateTime.UtcNow - App.LastUsed > TimeSpan.FromMinutes(minutes))
                 Lock();
             return true;

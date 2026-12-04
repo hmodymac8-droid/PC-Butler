@@ -144,13 +144,25 @@ public static class ScreenshotWatcher
 
     private sealed record Shot(long Id, long Added, long Size, bool Pending);
 
+    private static Bundle Newest1()
+    {
+        var query = new Bundle();
+        query.PutStringArray(ContentResolver.QueryArgSortColumns, ["date_added"]);
+        query.PutInt(ContentResolver.QueryArgSortDirection, (int)QuerySortDirection.Descending);
+        query.PutInt(ContentResolver.QueryArgLimit, 1);
+        return query;
+    }
+
     private static Shot? Newest()
     {
         var q = Build.VERSION.SdkInt >= BuildVersionCodes.Q;
         string[] columns = q ? ["_id", "date_added", "_size", "_display_name", "relative_path", "is_pending"]
                              : ["_id", "date_added", "_size", "_display_name", "_data"];
-        using var cursor = global::Android.App.Application.Context.ContentResolver!.Query(MediaStore.Images.Media.ExternalContentUri!, columns, null, null,
-                                                                                            "date_added DESC");
+        var resolver = global::Android.App.Application.Context.ContentResolver!;
+        // Only the newest row: without a limit, every new picture listed the whole gallery (tens of thousands of photos).
+        using var cursor = Build.VERSION.SdkInt >= BuildVersionCodes.R
+            ? resolver.Query(MediaStore.Images.Media.ExternalContentUri!, columns, Newest1(), null)
+            : resolver.Query(MediaStore.Images.Media.ExternalContentUri!, columns, null, null, "date_added DESC");
         if (cursor is null || !cursor.MoveToFirst())
             return null;
         var name = cursor.GetString(3) ?? "";

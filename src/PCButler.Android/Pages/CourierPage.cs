@@ -130,7 +130,9 @@ public sealed class CourierPage : AppPage
         Body.Children.Add(running);
         Dispatcher.StartTimer(TimeSpan.FromMilliseconds(700), () =>
         {
-            Refresh();
+            // The screen is redrawn only while it is shown (OnAppearing redraws it on the way back); shared files still go.
+            if (onScreen)
+                Refresh();
             SendShared();
             return true;
         });
@@ -272,7 +274,8 @@ public sealed class CourierPage : AppPage
 
     private void Refresh()
     {
-        var settings = Courier.Settings;
+        // Read only, and asked about every 0.7 s: the settings file is parsed again only when it changed.
+        var settings = ConfigStore.Snapshot().Portal;
         var node = Courier.Node;
         startStop.Text = Tr.T(node is null ? "Start Courier" : "Stop Courier");
         (startStop.BackgroundColor, startStop.TextColor) = node is null ? (Theme.Primary, Theme.PrimaryText) : (Theme.DangerBack, Theme.Red);

@@ -140,6 +140,6 @@ public static class PhoneSorter
     private static void Save(List<Run> log)
     {
         Directory.CreateDirectory(PCButler.Core.AppInfo.DataDir);
-        File.WriteAllText(LogFile, JsonSerializer.Serialize(log));
+        SafeFile.WriteAllText(LogFile, JsonSerializer.Serialize(log)); // never cut short: it is what Undo reads
     }
 }
