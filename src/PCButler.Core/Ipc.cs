@@ -95,6 +95,17 @@ public static class Launcher
             Log.Warning("PCButler.Agent.exe is missing: the background features cannot run");
     }
 
+    /// <summary>
+    /// Start clipboard history's own small recorder (PCButler.Agent.exe --clipboard), which keeps
+    /// recording while the rest of PC Butler is closed. It ends by itself when the agent runs again
+    /// or clipboard history is switched off.
+    /// </summary>
+    public static void StartClipboardKeeper()
+    {
+        if (File.Exists(AgentExe))
+            Start(["--clipboard"], AgentExe);
+    }
+
     /// <summary>Start the companion (the agent's windows and Courier), with what it is to show first.</summary>
     public static void StartCompanion(params string[] extra) => Start(["--ui", .. extra]);
 

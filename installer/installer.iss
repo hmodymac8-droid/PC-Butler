@@ -84,6 +84,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 ; File Explorer's right-click entry is written by the program itself (see ExplorerMenu); uninstalling takes it away.
 Root: HKCU; Subkey: "Software\Classes\*\shell\PCButler"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\PCButler"; Flags: dontcreatekey uninsdeletekey
+; Clipboard history's own start at sign-in (written by the program while clipboard history is on).
+Root: HKCU; Subkey: "{#RunKey}"; ValueName: "PCButler.Clipboard"; Flags: dontcreatekey uninsdeletevalue
 #ifndef TestBuild
 Root: HKCU; Subkey: "{#RunKey}"; ValueType: string; ValueName: "{#RunValue}"; \
     ValueData: """{app}\PCButler.Agent.exe"""; Check: WantAutostart

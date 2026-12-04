@@ -57,6 +57,7 @@ internal sealed class Agent
         tray = new Tray(loop) { Clicked = Launcher.OpenBoard, Menu = Menu, NoticeClicked = OpenReceived, NoticeGone = () => receivedPath = null };
         clipboard = new ClipRecorder(loop);
         clipboard.Apply(config.Clipboard);
+        Autostart.SetClipboardKeeper(config.Clipboard.Enabled);
         shortcuts = new Shortcuts(loop, RunHotkey, ShowPicker);
         foreach (var (action, problem) in shortcuts.Apply(config.Hotkeys))
             Log.Warning($"Hotkey for {action}: {problem}");
@@ -272,7 +273,7 @@ internal sealed class Agent
     }
 
     /// <summary>The clipboard list, for the program in front (the companion shows it and pastes into that program).</summary>
-    private static void ShowPicker()
+    internal static void ShowPicker()
     {
         var target = GetForegroundWindow().ToInt64().ToString(System.Globalization.CultureInfo.InvariantCulture);
         AllowSetForegroundWindow(-1);
@@ -330,6 +331,7 @@ internal sealed class Agent
                 {
                     var wanted = JsonSerializer.Deserialize<ClipboardSettings>(data) ?? new ClipboardSettings();
                     clipboard.Apply(wanted);
+                    Autostart.SetClipboardKeeper(wanted.Enabled);
                     var problem = shortcuts.ApplyClipboard(wanted);
                     applied["clipboard"] = JsonSerializer.Serialize(wanted);
                     return problem ?? "";
@@ -442,6 +444,7 @@ internal sealed class Agent
         if (Changed("clipboard", JsonSerializer.Serialize(config.Clipboard)))
         {
             clipboard.Apply(config.Clipboard);
+            Autostart.SetClipboardKeeper(config.Clipboard.Enabled);
             if (shortcuts.ApplyClipboard(config.Clipboard) is { } clipboardError)
                 Log.Warning($"Clipboard manager: {clipboardError}");
         }
@@ -537,7 +540,7 @@ internal sealed class Agent
             loop.Post(() => Notify("The update could not be downloaded. It will be tried again later."));
             return;
         }
-        loop.Post(Exit); // the installer needs the program closed
+        loop.Post(() => Leave(true, keepClipboard: false)); // the installer needs the program closed
     }
 
     // --- the records of what each app uses and of internet use ---
@@ -792,12 +795,14 @@ internal sealed class Agent
 
     // --- leaving ---
 
-    /// <summary>The tray's Exit (also Quit in the command palette, and before an update): stop everything,
-    /// close every PC Butler window and remove the icon.</summary>
-    public void Exit() => Leave(true);
+    /// <summary>The tray's Exit (also Quit in the command palette): stop everything, close every PC Butler
+    /// window and remove the icon. Clipboard history, when it is on, goes on recording in a small process
+    /// of its own (see ClipKeeper).</summary>
+    public void Exit() => Leave(true, keepClipboard: true);
 
-    /// <summary>Stop everything and remove the icon; closeWindows also closes the board and every tool.</summary>
-    private void Leave(bool closeWindows)
+    /// <summary>Stop everything and remove the icon; closeWindows also closes the board and every tool.
+    /// keepClipboard hands clipboard history to its own recorder when it is on (not before an update).</summary>
+    private void Leave(bool closeWindows, bool keepClipboard = false)
     {
         if (exiting)
             return;
@@ -817,6 +822,8 @@ internal sealed class Agent
         tray.Dispose();
         if (closeWindows)
             CloseAllWindows();
+        if (keepClipboard && ConfigStore.Load().Clipboard.Enabled)
+            Launcher.StartClipboardKeeper();
         loop.Quit();
     }
 

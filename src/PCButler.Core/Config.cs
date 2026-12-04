@@ -438,4 +438,32 @@ public static class Autostart
             key.DeleteValue(ValueName, throwOnMissingValue: false);
 #endif
     }
+
+    /// <summary>
+    /// While clipboard history is on, it also starts at sign-in on its own (PCButler.Agent.exe --clipboard),
+    /// whether or not PC Butler itself starts with Windows. Off, the entry is taken away. Errors are logged.
+    /// </summary>
+    public static void SetClipboardKeeper(bool enabled)
+    {
+#if WINDOWS
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(Key);
+            if (enabled && AppInfo.IsInstalled && File.Exists(Launcher.AgentExe))
+            {
+                var wanted = $"\"{Launcher.AgentExe}\" --clipboard";
+                if (key.GetValue(ClipboardValueName) as string != wanted)
+                    key.SetValue(ClipboardValueName, wanted);
+            }
+            else if (!enabled)
+                key.DeleteValue(ClipboardValueName, throwOnMissingValue: false);
+        }
+        catch (Exception error) when (error is System.Security.SecurityException or IOException or UnauthorizedAccessException)
+        {
+            Log.Warning($"Could not change clipboard history's start at sign-in: {error.Message}");
+        }
+#endif
+    }
+
+    private const string ClipboardValueName = "PCButler.Clipboard";
 }
