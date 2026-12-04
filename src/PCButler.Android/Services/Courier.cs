@@ -201,16 +201,24 @@ public static class SharedFiles
                 _ = ShareText(text);
             return;
         }
+        // Copied off the main thread: a shared video can take many seconds, and Android closes an app
+        // whose screen stops answering ("isn't responding").
+        var resolver = context.ContentResolver!;
+        _ = Task.Run(() => Copy(resolver, addresses));
+    }
+
+    private static void Copy(ContentResolver resolver, List<global::Android.Net.Uri> addresses)
+    {
         var folder = Path.Combine(Root, DateTime.Now.ToString("yyyyMMdd-HHmmss"));
-        Directory.CreateDirectory(folder);
         var copied = new List<string>();
         foreach (var address in addresses)
         {
             try
             {
-                var name = Portal.SafeName(NameOf(context, address));
+                Directory.CreateDirectory(folder);
+                var name = Portal.SafeName(NameOf(resolver, address));
                 var target = Sorter.UniqueDestination(folder, name);
-                using var input = context.ContentResolver!.OpenInputStream(address)!;
+                using var input = resolver.OpenInputStream(address)!;
                 using var output = File.Create(target);
                 input.CopyTo(output);
                 copied.Add(target);
@@ -223,8 +231,11 @@ public static class SharedFiles
         if (copied.Count == 0)
             return;
         // Shared means "send this": it goes by itself once a PC is connected (CourierPage does the sending).
-        Courier.Queue(copied, sendWhenReady: true);
-        MainThread.BeginInvokeOnMainThread(ShowCourier);
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            Courier.Queue(copied, sendWhenReady: true);
+            ShowCourier();
+        });
     }
 
     private static async Task ShareText(string text)
@@ -251,9 +262,9 @@ public static class SharedFiles
             tabs.CurrentItem = tabs.Items[0];
     }
 
-    private static string NameOf(Context context, global::Android.Net.Uri address)
+    private static string NameOf(ContentResolver resolver, global::Android.Net.Uri address)
     {
-        using var cursor = context.ContentResolver?.Query(address, [global::Android.Provider.IOpenableColumns.DisplayName], null, null, null);
+        using var cursor = resolver.Query(address, [global::Android.Provider.IOpenableColumns.DisplayName], null, null, null);
         if (cursor is not null && cursor.MoveToFirst() && cursor.GetString(0) is { Length: > 0 } name)
             return name;
         return address.LastPathSegment ?? "file";

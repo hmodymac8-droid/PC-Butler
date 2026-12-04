@@ -64,9 +64,10 @@ public static class ActivityLog
         try
         {
             Directory.CreateDirectory(PCButler.Core.AppInfo.DataDir);
-            File.WriteAllText(LogFile, JsonSerializer.Serialize(list));
+            SafeFile.WriteAllText(LogFile, JsonSerializer.Serialize(list));
         }
-        catch (IOException error)
+        // Called from Courier's threads too: a refused write must never close the app.
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Log.Warning($"Activity log: {error.Message}");
         }

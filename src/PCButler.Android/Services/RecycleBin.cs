@@ -38,7 +38,7 @@ public static class RecycleBin
             }
             var index = Read();
             index.Add(new Entry(file.Path, kept, DateTime.Now, file.Tree.ToString(), file.ParentId));
-            File.WriteAllText(Index, JsonSerializer.Serialize(index));
+            SafeFile.WriteAllText(Index, JsonSerializer.Serialize(index));
         }
     }
 
@@ -52,7 +52,7 @@ public static class RecycleBin
             File.Move(path, kept);
             var index = Read();
             index.Add(new Entry(path, kept, DateTime.Now));
-            File.WriteAllText(Index, JsonSerializer.Serialize(index));
+            SafeFile.WriteAllText(Index, JsonSerializer.Serialize(index));
         }
     }
 
@@ -87,7 +87,7 @@ public static class RecycleBin
                 File.Move(entry.Kept, original);
             }
             index.Remove(entry);
-            File.WriteAllText(Index, JsonSerializer.Serialize(index));
+            SafeFile.WriteAllText(Index, JsonSerializer.Serialize(index));
         }
     }
 
@@ -127,7 +127,7 @@ public static class RecycleBin
                 {
                 }
             }
-            File.WriteAllText(Index, JsonSerializer.Serialize(index));
+            SafeFile.WriteAllText(Index, JsonSerializer.Serialize(index));
         }
     }
 
@@ -148,7 +148,7 @@ public static class RecycleBin
                 {
                 }
             }
-            File.WriteAllText(Index, "[]");
+            SafeFile.WriteAllText(Index, "[]");
             return gone;
         }
     }
@@ -159,7 +159,7 @@ public static class RecycleBin
         {
             return File.Exists(Index) ? JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(Index)) ?? [] : [];
         }
-        catch (Exception error) when (error is IOException or JsonException)
+        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)
         {
             return [];
         }

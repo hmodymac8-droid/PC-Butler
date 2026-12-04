@@ -40,7 +40,8 @@ public static class ClipboardSync
     /// <summary>The snippets changed (one arrived from a PC, or the page changed them).</summary>
     public static event Action? Changed;
 
-    public static bool On => Courier.Settings.ShareClipboard;
+    // Asked at every new picture in the gallery and every return to the app: the settings file is parsed only when it changed.
+    public static bool On => ConfigStore.Snapshot().Portal.ShareClipboard;
 
     public static void SetOn(bool on) => Courier.Update(settings => settings.ShareClipboard = on);
 
@@ -110,7 +111,7 @@ public static class ClipboardSync
                 lock (fileGate)
                 {
                     Directory.CreateDirectory(PCButler.Core.AppInfo.DataDir);
-                    File.WriteAllText(StoreFile, json);
+                    SafeFile.WriteAllText(StoreFile, json); // never left cut short, which lost every snippet
                 }
             }
             catch (Exception error)
