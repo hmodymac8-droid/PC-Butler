@@ -147,9 +147,10 @@ public static class ScreenshotWatcher
     private static Bundle Newest1()
     {
         var query = new Bundle();
-        query.PutStringArray(ContentResolver.QueryArgSortColumns, ["date_added"]);
-        query.PutInt(ContentResolver.QueryArgSortDirection, (int)QuerySortDirection.Descending);
-        query.PutInt(ContentResolver.QueryArgLimit, 1);
+        // ContentResolver's QUERY_ARG_* keys, spelled out (their names differ between binding versions).
+        query.PutStringArray("android:query-arg-sort-columns", ["date_added"]);
+        query.PutInt("android:query-arg-sort-direction", 1); // QUERY_SORT_DIRECTION_DESCENDING
+        query.PutInt("android:query-arg-limit", 1);
         return query;
     }
 
