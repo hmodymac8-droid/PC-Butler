@@ -204,6 +204,8 @@ How Portal works, for whoever changes it: each PC runs an HTTPS server (ASP.NET'
 
 Only the main window writes to the vault: the right-click window and the drop zone leave paths in `vault-inbox.txt` and open the window, which adds them after the password. Two writers would overwrite each other's index.
 
+How Photo Finder works (2.2.0), for whoever changes it: it is a port of the owner's experiment in `D:\PhotoFinder\` (an Android app; its spec is `PhotoFinder-features.md` there). The engine is shared in `src/PCButler.Core.Files/Photos/` (also linked into the Android app): `PhotoAnalyzer` makes a scene print (MobileNetV3, 224x224, whole picture, 1280 numbers) and one 128-number print per clear face (RetinaFace at 640, quality filter, 5-point alignment, MobileFaceNet at 112); `PhotoIndex` is an append-only file (`photos.idx` plus `handled.txt`) in `%LOCALAPPDATA%\PCButler\photos` (the phone keeps its own in the app's files); `PhotoSearch` holds the thresholds and the person search with "This is them" / "Not them". The numbers in `FaceMath` and `PhotoSearch` were measured by the owner: change them only with the owner. Raise `PhotoIndex.FormatVersion` whenever what goes into a print changes, so old indexes are rebuilt. Windows runs the models with ONNX Runtime (`src/PCButler/PhotoModels/*.onnx`, converted from the experiment's tflite files; the README there has the command); Android runs the original tflite files with TensorFlow Lite, and leaves the tool out of the Google Play build (it needs READ_MEDIA_IMAGES).
+
 Every release needs a new `## x.y.z` section at the top of both changelog files; a test fails if the
 current version is not on top or the two files differ in shape.
 

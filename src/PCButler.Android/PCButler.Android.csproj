@@ -13,8 +13,8 @@
     <RootNamespace>PCButler.Android</RootNamespace>
     <ApplicationTitle>PC Butler</ApplicationTitle>
     <ApplicationId>com.hmodymac8droid.pcbutler</ApplicationId>
-    <ApplicationDisplayVersion>1.2.16</ApplicationDisplayVersion>
-    <ApplicationVersion>20</ApplicationVersion>
+    <ApplicationDisplayVersion>1.2.17</ApplicationDisplayVersion>
+    <ApplicationVersion>21</ApplicationVersion>
     <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <!-- One APK that runs on phones (arm64) and on the emulator (x64). -->
@@ -55,7 +55,7 @@
        run with TensorFlow Lite, the same files the owner measured in the PhotoFinder app. -->
   <ItemGroup Condition="'$(PlayStore)' != 'true'">
     <PackageReference Include="Xamarin.TensorFlow.Lite" Version="2.16.1.10" />
-    <AndroidAsset Include="PhotoModels\*.tflite" Link="Assets\photofinder\%(Filename)%(Extension)" />
+    <AndroidAsset Include="PhotoModels\*.tflite" LogicalName="photofinder\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
