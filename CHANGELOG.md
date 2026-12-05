@@ -3,6 +3,10 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.1.8
+
+- Clipboard sharing: files or folders you copy (Ctrl+C) are no longer sent to the connected phone straight away. A small window asks "Send the files you copied to the connected device?" first: Yes sends them, No (or closing the window) does not. Copied text and pictures are shared as before.
+
 ## 2.1.7
 
 - Clipboard history now keeps running when PC Butler is closed. Exit in the tray icon's menu (or Quit in the command palette) closes everything else, but clipboard history, while it is on, goes on recording in a small process of its own with no tray icon, and its shortcut keeps opening the list. It also starts at sign-in by itself, even when PC Butler is not set to start with Windows. It stops by itself when you switch clipboard history off, and hands over to PC Butler when PC Butler runs again. (It is not a Windows service because Windows does not let a service read your clipboard; it runs in your own session instead.)

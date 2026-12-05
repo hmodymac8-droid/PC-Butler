@@ -2153,5 +2153,8 @@
  "A picture from {0} is on the clipboard: press Ctrl+V to paste it.": "صورة من {0} صارت في الحافظة: اضغط Ctrl+V للصقها.",
  "Picture from {0}": "صورة من {0}",
  "A picture: paste it in any app.": "صورة: الصقها في أي تطبيق.",
- "The picture is too big to share.": "الصورة أكبر من أن تُشارك."
+ "The picture is too big to share.": "الصورة أكبر من أن تُشارك.",
+ "Send the files you copied to the connected device?": "ترسل الملفات اللي نسختها للجهاز المتصل؟",
+ "Yes": "نعم",
+ "No": "لا"
 }

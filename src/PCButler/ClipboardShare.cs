@@ -13,8 +13,9 @@ namespace PCButler;
 /// <summary>
 /// Clipboard sharing through Courier: text copied on this PC goes to every connected PC and
 /// phone, and text they send lands on this PC's clipboard, ready for Ctrl+V. Files copied in
-/// File Explorer go to the connected phones too, saved in their Download/PC Butler Courier
-/// folder (PCs leave them: a copy there is usually just for pasting into another folder).
+/// File Explorer go to the connected phones too, after a Yes / No question, saved in their
+/// Download/PC Butler Courier folder (PCs leave them: a copy there is usually just for pasting
+/// into another folder).
 /// Pictures copied here (a screenshot with Print Screen or Win+Shift+S, mostly) go to every
 /// connected PC and phone's clipboard, and pictures they send land on this one. On while
 /// Courier's "Share the clipboard" setting is on. What password managers mark as private is
@@ -317,8 +318,16 @@ public sealed class ClipboardShare
             }
             if (count == 0)
                 return;
-            foreach (var target in ready)
-                node.SendCopied(target.Tag, paths);
+            // Ask first (Yes / No) instead of sending each copy straight away.
+            Application.Current.Dispatcher.BeginInvoke(() => CourierAsk.AskToSendCopied(paths, count, bytes, () =>
+            {
+                if (Courier.Node is not { } now)
+                    return;
+                var targets = Courier.Targets(now).Where(target => target.Ready).ToList();
+                foreach (var target in targets)
+                    now.SendCopied(target.Tag, paths);
+                Log.Info($"Clipboard sharing: {count} copied file(s) sent to {targets.Count} device(s) (Yes)");
+            }));
         });
     }
 
