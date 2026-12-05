@@ -132,8 +132,27 @@ public sealed class ClipboardPicker : Window
             : ClipboardHistory.Entries.Count == 0 ? Ui.T("Nothing copied yet. Copy something, then open this list again.")
             : Ui.T("Nothing matches.");
         empty.Visibility = empty.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        var index = chosen is null ? 0 : list.Items.OfType<ListBoxItem>().ToList().FindIndex(item => item.Tag == chosen);
-        list.SelectedIndex = list.Items.Count == 0 ? -1 : Math.Max(0, index);
+        var items = list.Items.OfType<ListBoxItem>().ToList();
+        var index = chosen is null ? -1 : items.FindIndex(item => item.Tag == chosen);
+        // Nothing chosen yet (the list just opened, or the chosen item was searched away): the latest copy,
+        // not the pinned items above it.
+        if (index < 0)
+            index = Newest(items);
+        list.SelectedIndex = index;
+        if (index >= 0)
+            list.ScrollIntoView(list.Items[index]);
+    }
+
+    /// <summary>The row of the item copied last (pinned items sit first, so it is usually the first one after them); -1 when empty.</summary>
+    private static int Newest(List<ListBoxItem> items)
+    {
+        var best = -1;
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i].Tag is ClipEntry entry && (best < 0 || entry.Time > ((ClipEntry)items[best].Tag).Time))
+                best = i;
+        }
+        return best;
     }
 
     /// <summary>One item: its kind, its first line (or a small picture), and when it was copied.</summary>

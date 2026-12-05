@@ -499,6 +499,15 @@ public partial class App : Application
     {
         var config = ConfigStore.Load();
         Log.Info("Companion started");
+        try
+        {
+            // The agent ends this process should it stop answering (see Agent.ShowPicker).
+            File.WriteAllText(Launcher.CompanionPidFile, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning($"Could not note the companion's process id: {error.Message}");
+        }
         Clips.Use(config.Clipboard);
         if (config.DropZone)
             ShowDropZone(true);
