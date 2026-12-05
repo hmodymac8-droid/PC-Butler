@@ -3,6 +3,10 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.1.9
+
+- Phone app (Android 1.2.16): Hold the floating button to disconnect from the PC. A short tap still sends what's copied; holding it for about half a second stops Courier, says "Disconnected from the PC." and the button goes away until Courier is on again.
+
 ## 2.1.8
 
 - Clipboard sharing: files or folders you copy (Ctrl+C) are no longer sent to the connected phone straight away. A small window asks "Send the files you copied to the connected device?" first: Yes sends them, No (or closing the window) does not. Copied text and pictures are shared as before.
