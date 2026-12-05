@@ -36,6 +36,9 @@ internal sealed class Agent
         var config = ConfigStore.Load();
         Tr.Language = config.EffectiveLanguage();
         Log.Info($"Agent started: {string.Join(", ", AgentNeeds.Of(config))}");
+        // Back after a crash or a hang by itself (Windows' restart), and watched over every few minutes (see Watchdog).
+        RegisterApplicationRestart("", 12);
+        Watchdog.Back();
         // If the program was closed the hard way while Boost was on (and no Booster has it now).
         if (!ToolRunning("booster"))
             BoostMode.Recover();
@@ -277,9 +280,36 @@ internal sealed class Agent
     {
         var target = GetForegroundWindow().ToInt64().ToString(System.Globalization.CultureInfo.InvariantCulture);
         AllowSetForegroundWindow(-1);
-        if (Link.Ui.Running && Link.Ui.Send("show-picker", 2000, target) is not null)
-            return;
+        if (Link.Ui.Running)
+        {
+            if (Link.Ui.Send("show-picker", 2000, target) is not null)
+                return;
+            // It runs but does not answer (hung, or its pipe broke): the shortcut would do nothing. It is ended
+            // and started fresh, showing the list.
+            Log.Warning("Clipboard list: the companion did not answer, so it is started again");
+            EndCompanion();
+        }
         Launcher.StartCompanion("--picker", target);
+    }
+
+    /// <summary>End a companion that no longer answers (its process id is in companion.pid, written when it starts).</summary>
+    private static void EndCompanion()
+    {
+        try
+        {
+            if (!int.TryParse(File.ReadAllText(Launcher.CompanionPidFile).Trim(), out var id))
+                return;
+            using var process = Process.GetProcessById(id);
+            if (!process.ProcessName.Equals("PCButler", StringComparison.OrdinalIgnoreCase))
+                return;
+            process.Kill();
+            process.WaitForExit(3000);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException
+                                          or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Log.Warning($"The companion could not be ended: {error.Message}");
+        }
     }
 
     /// <summary>Boost the program that is in front; done again, everything goes back.</summary>
@@ -314,6 +344,9 @@ internal sealed class Agent
         {
             case "ping":
                 return "agent";
+            case "alive":
+                // Answered from the agent's own thread: the watchdog asks this to tell a hung agent from a busy pipe.
+                return loop.Invoke(() => "yes");
             case "hotkey":
                 loop.Post(() => RunHotkey(data));
                 return "ok";
@@ -807,6 +840,8 @@ internal sealed class Agent
         if (exiting)
             return;
         exiting = true;
+        // Left on purpose: the watchdog does not bring it back (an update's installer starts it again itself).
+        Watchdog.Left(closeWindows && !keepClipboard ? "update" : "exit");
         stop.Cancel();
         watcher?.Dispose();
         background.Stop();

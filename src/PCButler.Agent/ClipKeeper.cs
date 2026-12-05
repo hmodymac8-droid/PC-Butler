@@ -28,6 +28,8 @@ internal sealed class ClipKeeper
         var config = ConfigStore.Load();
         Tr.Language = config.EffectiveLanguage();
         Log.Info("Clipboard history: recording on its own while PC Butler is closed");
+        // Back by itself after a crash or a hang (Windows' restart); the watchdog task covers the rest.
+        Native.RegisterApplicationRestart("--clipboard", 12);
         recorder = new ClipRecorder(loop);
         shortcuts = new Shortcuts(loop, _ => { }, Agent.ShowPicker);
         Apply(config.Clipboard);

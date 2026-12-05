@@ -3,6 +3,11 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.1.10
+
+- Clipboard history: The list now opens on the item you copied last, not on the first pinned item. Pinned items still sit at the top; press Enter right away to paste your latest copy.
+- Clipboard history's shortcut (Win+V) no longer stops working now and then. Windows sometimes quietly drops the keyboard hook that catches it (after a busy moment, or after sleep); PC Butler now puts it back every minute and after the PC wakes up. If the window that shows the list stops answering, the shortcut ends it and opens the list in a fresh one. The background part starts again by itself after a crash, and a small Windows task checks every 5 minutes that clipboard history is still running and starts it again if it stopped. (After you choose Exit, it only keeps clipboard history itself running, as Exit already does.)
+
 ## 2.1.9
 
 - Phone app (Android 1.2.16): Hold the floating button to disconnect from the PC. A short tap still sends what's copied; holding it for about half a second stops Courier, says "Disconnected from the PC." and the button goes away until Courier is on again.

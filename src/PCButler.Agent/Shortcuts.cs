@@ -15,7 +15,8 @@ internal sealed class Shortcuts : IDisposable
 {
     // Modifier flags as RegisterHotKey and the saved shortcuts use them.
     private const uint Alt = 1, Control = 2, Shift = 4, Win = 8, NoRepeat = 0x4000;
-    private const int FirstId = 0xB100, ClipboardId = 0xB070;
+    private const int FirstId = 0xB100, ClipboardId = 0xB070, PBT_APMRESUMESUSPEND = 0x7, PBT_APMRESUMEAUTOMATIC = 0x12;
+    private const uint WM_POWERBROADCAST = 0x218;
     /// <summary>The Hotkeys tab's actions, in the order the Settings page lists them (their ids follow it).</summary>
     public static readonly string[] Actions = ["open", "palette", "search", "searchpage", "sort", "boost", "overlay", "dropzone", "courier"];
     /// <summary>Starts the message for a Win shortcut Windows would not give up (the Settings page reads it).</summary>
@@ -36,8 +37,16 @@ internal sealed class Shortcuts : IDisposable
         this.run = run;
         this.picker = picker;
         hook = new WinHook(id => loop.Post(() => Fire(id)));
+        // Windows quietly drops a keyboard hook that once answered too slowly (a busy moment, a sleep), and
+        // the Win shortcuts (Win+V) then do nothing. It is put in again every minute, and after waking up.
+        loop.Every(TimeSpan.FromMinutes(1), hook.Refresh);
         loop.Listen((message, wParam, _) =>
         {
+            if (message == WM_POWERBROADCAST && wParam.ToInt32() is PBT_APMRESUMEAUTOMATIC or PBT_APMRESUMESUSPEND)
+            {
+                hook.Refresh();
+                return false;
+            }
             if (message != WM_HOTKEY)
                 return false;
             Fire(wParam.ToInt32());
@@ -246,6 +255,19 @@ internal sealed class WinHook(Action<int> fired) : IDisposable
             return;
         while (GetMessage(out var message, IntPtr.Zero, 0, 0) > 0)
         {
+            if (message.message == WM_APP + 1)
+            {
+                // Hooked again: the new hook first, then the old one goes, so no key slips through in between.
+                var fresh = SetWindowsHookEx(WH_KEYBOARD_LL, proc!, GetModuleHandle(null), 0);
+                if (fresh != IntPtr.Zero)
+                {
+                    UnhookWindowsHookEx(hook);
+                    hook = fresh;
+                }
+                else
+                    Log.Seldom("winhook-refresh", TimeSpan.FromHours(1), $"WARNING Win-key shortcuts: the keyboard hook could not be put in again (error {Marshal.GetLastWin32Error()})");
+                continue;
+            }
             if (message.message != WM_APP)
                 continue;
             keybd_event(MaskKey, 0, 0, IntPtr.Zero);
@@ -293,6 +315,13 @@ internal sealed class WinHook(Action<int> fired) : IDisposable
     {
         static bool Down(int key) => (GetAsyncKeyState(key) & 0x8000) != 0;
         return (Down(0x12) ? 1u : 0) | (Down(0x11) ? 2u : 0) | (Down(0x10) ? 4u : 0) | (Down(0x5B) || Down(0x5C) ? 8u : 0);
+    }
+
+    /// <summary>Put the hook in again (Windows may have taken it away without a word). Nothing when it is not running.</summary>
+    public void Refresh()
+    {
+        if (thread is not null && threadId != 0)
+            PostThreadMessage(threadId, WM_APP + 1, IntPtr.Zero, IntPtr.Zero);
     }
 
     public void Stop()

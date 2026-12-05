@@ -106,6 +106,9 @@ public static class Launcher
             Start(["--clipboard"], AgentExe);
     }
 
+    /// <summary>The companion's process id, written when it starts: the agent ends a companion that stopped answering.</summary>
+    public static string CompanionPidFile => Path.Combine(AppInfo.DataDir, "companion.pid");
+
     /// <summary>Start the companion (the agent's windows and Courier), with what it is to show first.</summary>
     public static void StartCompanion(params string[] extra) => Start(["--ui", .. extra]);
 
@@ -292,8 +295,10 @@ public sealed class Link(string name)
                 {
                     return;
                 }
-                catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException)
+                catch (Exception error)
                 {
+                    // Whatever went wrong with one request, the pipe goes on: a pipe thread that ended would leave
+                    // the process running but deaf (the clipboard shortcut, say, would then do nothing).
                     Log.Seldom(pipeName, TimeSpan.FromHours(1), $"WARNING {pipeName} pipe: {error.Message}");
                     Thread.Sleep(200);
                 }

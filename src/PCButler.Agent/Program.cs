@@ -22,6 +22,8 @@ internal static class Program
             config.AutoSort = true;
             ConfigStore.Save(config);
         }
+        if (arguments.Contains("--watchdog"))
+            return Watchdog.Run();
         if (arguments.Contains("--clipboard"))
             return KeepClipboard();
         Mutex instance;
