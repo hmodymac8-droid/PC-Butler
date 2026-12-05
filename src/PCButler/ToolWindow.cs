@@ -42,6 +42,7 @@ public sealed class ToolWindow : Window
     public BenchmarkPage Benchmark => Get<BenchmarkPage>("benchmark");
     public AboutPage About => Get<AboutPage>("about");
     public SearchPage SearchPage => Get<SearchPage>("search");
+    public PhotoFinderPage PhotoFinder => Get<PhotoFinderPage>("photos");
 
     /// <summary>(key, icon, name) of every tool. The board and the command palette list them too.</summary>
     public static readonly (string Key, string Glyph, string Name)[] PageList =
@@ -51,6 +52,7 @@ public sealed class ToolWindow : Window
         ("duplicates", "", "Duplicates"),
         ("cleaner", "", "Cleaner"),
         ("storage", "", "Storage"),
+        ("photos", "", "Photo Finder"),
         ("booster", "", "Booster"),
         ("benchmark", "", "Benchmark"),
         ("programs", "", "Programs"),
@@ -72,6 +74,7 @@ public sealed class ToolWindow : Window
         "duplicates" => new DuplicatesPage(this),
         "cleaner" => new CleanerPage(this),
         "storage" => new StoragePage(this),
+        "photos" => new PhotoFinderPage(this),
         "booster" => new BoosterPage(this),
         "benchmark" => new BenchmarkPage(this),
         "programs" => new ProgramsPage(this),

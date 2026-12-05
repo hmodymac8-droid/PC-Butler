@@ -46,6 +46,10 @@
     <ProjectReference Include="..\PCButler.Core.Portal\PCButler.Core.Portal.csproj" />
     <!-- The QR code of the phone app's download link (MIT licence). -->
     <PackageReference Include="QRCoder" Version="1.6.0" />
+    <!-- Photo Finder runs its three models with it, on the processor (MIT licence). -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <!-- Photo Finder's models (see PhotoModels\README.md), beside the program. -->
+    <None Include="PhotoModels\*.onnx" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="icon.ico" />
     <Resource Include="logo.ico" />
     <!-- Also beside PCButler.exe: File Explorer's right-click menu shows it. -->

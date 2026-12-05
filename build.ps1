@@ -96,7 +96,7 @@ Copy-Item $serviceExe (Join-Path $dist "PCButlerSearch.exe")
 
 # Each tool has a program file of its own: a copy of PCButler.exe under the tool's name, which runs
 # the same PCButler.dll beside it (see Tools.ExeNames). Courier stays in PCButler.exe, which the firewall rule names.
-foreach ($name in "Search", "Sorter", "Duplicates", "Storage", "Cleaner", "Programs", "Shredder", "Booster", "Benchmark",
+foreach ($name in "Search", "Sorter", "Duplicates", "Storage", "PhotoFinder", "Cleaner", "Programs", "Shredder", "Booster", "Benchmark",
                   "Internet", "ScanLAN", "Clipboard", "Vault", "History", "Settings", "Help", "QuickSearch") {
     Copy-Item (Join-Path $dist "PCButler.exe") (Join-Path $dist "PCButler.$name.exe")
 }

@@ -26,12 +26,15 @@ public abstract class AppPage : ContentPage
     /// <summary>A page of its own, opened from the Tools sheet: the bar has a way back.</summary>
     private readonly bool tool;
 
+    /// <summary>The title row, at the top of the scrolling column.</summary>
+    private readonly Grid head;
+
     protected AppPage(string title, bool tool = false)
     {
         this.tool = tool;
         Title = Tr.T(title);
         Microsoft.Maui.Controls.Shell.SetNavBarIsVisible(this, false);
-        var head = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 12, Padding = new Thickness(4, 14, 2, 8) };
+        head = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 12, Padding = new Thickness(4, 14, 2, 8) };
         head.Add(new VerticalStackLayout { Spacing = 6, VerticalOptions = LayoutOptions.Center, Children = { Theme.Title(Tr.T(title), 24), HeaderSub } }, 0);
         head.Add(HeaderRight, 1);
         Scroller = new ScrollView
@@ -85,6 +88,9 @@ public abstract class AppPage : ContentPage
         ("Search", "i_search_m.png", () => new SearchPage()), ("Cleaner", "i_sparkles_m.png", () => new CleanerPage()),
         ("Apps", "i_app_window_m.png", () => new AppsPage()), ("Benchmark", "i_gauge_m.png", () => new BenchmarkPage()),
         ("Clipboard", "i_clipboard_m.png", () => new ClipboardPage()), ("History", "i_history_m.png", () => new HistoryPage()),
+#if !PLAY_STORE
+        ("Photo Finder", "i_image_m.png", () => new PhotoFinderPage()),
+#endif
     ];
 
     private void OpenTools()
@@ -132,6 +138,21 @@ public abstract class AppPage : ContentPage
             grid.Add(cell, index % 3, index / 3);
         }
         close = OpenSheet(Tr.T("PC Butler tools"), grid);
+    }
+
+    /// <summary>For a page that scrolls by itself (a grid of photos): the title row, taken out of the column to go in the page's own layout.</summary>
+    internal View TakeHeader()
+    {
+        if (head.Parent is Layout column)
+            column.Remove(head);
+        return head;
+    }
+
+    /// <summary>For a page that scrolls by itself: its own layout under the bar, instead of the scrolling column.</summary>
+    internal void ReplaceContent(View layout)
+    {
+        Root.Remove(Scroller);
+        Root.Add(layout, 0, 1);
     }
 
     protected void SetSub(View? view)

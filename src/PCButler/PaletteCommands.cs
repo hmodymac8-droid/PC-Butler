@@ -26,6 +26,7 @@ public static class PaletteCommands
         ["duplicates"] = "copies same identical files",
         ["cleaner"] = "junk temp cache clean free space",
         ["storage"] = "disk space drives big folders",
+        ["photos"] = "photo finder pictures images similar face person people place location gps same look alike",
         ["booster"] = "boost speed fast memory ram processes",
         ["benchmark"] = "fps overlay games performance test",
         ["programs"] = "apps uninstall installed software",
