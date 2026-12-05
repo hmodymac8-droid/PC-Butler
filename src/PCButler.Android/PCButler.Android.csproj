@@ -13,8 +13,8 @@
     <RootNamespace>PCButler.Android</RootNamespace>
     <ApplicationTitle>PC Butler</ApplicationTitle>
     <ApplicationId>com.hmodymac8droid.pcbutler</ApplicationId>
-    <ApplicationDisplayVersion>1.2.16</ApplicationDisplayVersion>
-    <ApplicationVersion>20</ApplicationVersion>
+    <ApplicationDisplayVersion>1.2.17</ApplicationDisplayVersion>
+    <ApplicationVersion>21</ApplicationVersion>
     <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <!-- One APK that runs on phones (arm64) and on the emulator (x64). -->
@@ -47,7 +47,15 @@
     <Compile Include="..\PCButler.Core.Files\Vault.cs" Link="Core\Vault.cs" />
     <Compile Include="..\PCButler.Core.Files\Duplicates.cs" Link="Core\Duplicates.cs" />
     <Compile Include="..\PCButler.Core.Files\Storage.cs" Link="Core\Storage.cs" />
+    <Compile Include="..\PCButler.Core.Files\Photos\*.cs" Link="Core\Photos\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\PCButler.Core\Translations\ar.json" LogicalName="PCButler.Core.ar.json" />
+  </ItemGroup>
+
+  <!-- Photo Finder (not in the Google Play build, which may not read every photo): its three models
+       run with TensorFlow Lite, the same files the owner measured in the PhotoFinder app. -->
+  <ItemGroup Condition="'$(PlayStore)' != 'true'">
+    <PackageReference Include="Xamarin.TensorFlow.Lite" Version="2.16.1.10" />
+    <AndroidAsset Include="PhotoModels\*.tflite" LogicalName="photofinder\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

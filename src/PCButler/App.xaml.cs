@@ -331,6 +331,8 @@ public partial class App : Application
                 shown.ShredLater(paths);
             else if (ToolKey == "portal")
                 shown.SendWithPortal(paths);
+            else if (ToolKey == "photos")
+                _ = shown.PhotoFinder.Find(paths[0]);
         }
         if (After(arguments, "--query") is { } query && ToolKey == "search")
             shown.SearchPage.SearchFor(query);

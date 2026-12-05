@@ -23,7 +23,7 @@ public static class Tools
     /// <summary>(key, icon, name, colour, its tools) of each block on the board.</summary>
     public static readonly (string Key, string Glyph, string Name, string Color, string[] Members)[] Groups =
     [
-        ("files", "", "Files", "#42d8a5", ["search", "preview", "duplicates", "storage"]),
+        ("files", "", "Files", "#42d8a5", ["search", "preview", "duplicates", "storage", "photos"]),
         ("cleanup", "", "Clean up", "#5aabf1", ["cleaner", "programs", "shredder"]),
         ("speed", "", "Speed", "#edb755", ["booster", "benchmark", Overlay]),
         ("network", "", "Network", "#5cc6d6", ["internet", "lan"]),
@@ -44,6 +44,7 @@ public static class Tools
         ["preview"] = "A little organization. A lot more peace of mind.",
         ["duplicates"] = "Find extra copies. Keep what matters.",
         ["storage"] = "See what fills your disk. Decide what stays.",
+        ["photos"] = "Pick a photo. Find the ones like it: the same place, the same person.",
         ["cleaner"] = "Clear the clutter. Make room for what’s next.",
         ["programs"] = "Everything installed, in one list.",
         ["shredder"] = "Gone means gone.",

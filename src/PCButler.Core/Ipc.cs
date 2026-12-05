@@ -20,7 +20,7 @@ public static class Launcher
     /// <summary>The program file of each tool: a copy of PCButler.exe under the tool's name, so Task Manager tells them apart.</summary>
     public static readonly Dictionary<string, string> ExeNames = new()
     {
-        ["search"] = "Search", ["preview"] = "Sorter", ["duplicates"] = "Duplicates", ["storage"] = "Storage",
+        ["search"] = "Search", ["preview"] = "Sorter", ["duplicates"] = "Duplicates", ["storage"] = "Storage", ["photos"] = "PhotoFinder",
         ["cleaner"] = "Cleaner", ["programs"] = "Programs", ["shredder"] = "Shredder", ["booster"] = "Booster",
         ["benchmark"] = "Benchmark", ["internet"] = "Internet", ["lan"] = "ScanLAN", ["clipboard"] = "Clipboard",
         ["vault"] = "Vault", ["history"] = "History", ["settings"] = "Settings", ["about"] = "Help", [Popup] = "QuickSearch",

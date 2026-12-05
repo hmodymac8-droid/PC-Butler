@@ -3,6 +3,12 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.2.0
+
+- New tool: Photo Finder (in the Files group, with its own PhotoFinder.exe). Pick a photo and it finds the ones like it on this PC: Similar places finds the same place or scene, Same location finds photos taken nearby (from the photo's GPS), and clicking a face finds that person's other photos. It looks in Pictures, Desktop, Downloads and OneDrive\Pictures by default (Folders… changes that) and indexes them quietly in the background while the tool is open; searches already work on the photos done so far. Everything stays on the PC.
+- Photo Finder: a slider sets how alike (or how close) results must be. For a person, pick photos and press "This is them" to find more of them, or "Not them" to stop a look-alike from showing up. Picked photos can be opened, shown in their folder, copied, moved (logged in History) or deleted (to the Recycle Bin, or for good). Photos you moved or copied can be hidden from later searches. You can also drop a photo on the window or choose one with "Choose a photo…".
+- Phone app (Android 1.2.17): Photo Finder in the Tools sheet. It indexes the phone's photos in the background (a notification shows the progress and has a Stop button), and works like on the PC: similar places, same location, and tap a face to find that person, with "This is them" / "Not them". Picked photos can be shared, copied or moved to an album, or sent to the bin, with Android asking you first. "Find similar photos" also appears in Android's Share menu for any picture. Not in the Google Play version.
+
 ## 2.1.10
 
 - Clipboard history: The list now opens on the item you copied last, not on the first pinned item. Pinned items still sit at the top; press Enter right away to paste your latest copy.

@@ -22,6 +22,12 @@ public class MainActivity : MauiAppCompatActivity
     {
         base.OnCreate(savedInstanceState);
         SharedFiles.Take(this, Intent);
+#if !PLAY_STORE
+        PhotoShareActivity.Take(Intent);
+        // Photos added since Photo Finder last looked are indexed in the background, once it has been used.
+        if (Directory.Exists(PhonePhotos.DataFolder))
+            _ = PhotoLibrary.CheckAndIndex();
+#endif
         if (Intent?.GetBooleanExtra("selftest", false) == true)
             _ = Task.Run(SelfTest.Run);
     }
@@ -29,6 +35,10 @@ public class MainActivity : MauiAppCompatActivity
     /// <summary>Android's folder and file pickers answer here.</summary>
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
+#if !PLAY_STORE
+        if (PhotoActions.Done(requestCode, resultCode))
+            return;
+#endif
         if (!Results.Done(requestCode, resultCode, data))
             base.OnActivityResult(requestCode, resultCode, data);
     }
@@ -66,5 +76,8 @@ public class MainActivity : MauiAppCompatActivity
     {
         base.OnNewIntent(intent);
         SharedFiles.Take(this, intent);
+#if !PLAY_STORE
+        PhotoShareActivity.Take(intent);
+#endif
     }
 }
