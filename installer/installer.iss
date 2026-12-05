@@ -112,9 +112,6 @@ var
   ResultCode: Integer;
 begin
 #ifndef TestBuild
-  // Clipboard history's watchdog task must not start the program again while its files are replaced
-  // (the agent turns it back on when it starts).
-  Exec(ExpandConstant('{sys}\schtasks.exe'), '/Change /TN "PC Butler watchdog" /DISABLE', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   // The running program locks its files.
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /FI "IMAGENAME eq PCButler.*"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(1500);
@@ -195,23 +192,12 @@ begin
 #endif
 end;
 
-procedure RemoveWatchdog;
-var
-  ResultCode: Integer;
-begin
-#ifndef TestBuild
-  // Clipboard history's watchdog task (made by the program) goes with PC Butler.
-  Exec(ExpandConstant('{sys}\schtasks.exe'), '/Delete /TN "PC Butler watchdog" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-#endif
-end;
-
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
     CloseProgram;
     RemoveSearchService;
-    RemoveWatchdog;
 #ifndef TestBuild
     // The program may have added this itself ("Turn on automatic sorting").
     RegDeleteValue(HKEY_CURRENT_USER, '{#RunKey}', '{#RunValue}');
