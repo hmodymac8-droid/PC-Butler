@@ -15,8 +15,8 @@ namespace PCButler.Android;
 
 /// <summary>
 /// The floating button: PC Butler's logo over every app while Courier runs. Tapping it sends
-/// what is copied to the connected PCs; it can be dragged anywhere and stays at the side it is
-/// left near. Showing over other apps needs Android's "Display over other apps" permission.
+/// what is copied to the connected PCs; holding it disconnects from the PCs (Courier stops, and
+/// the button goes with it); it can be dragged anywhere and stays at the side it is left near. Showing over other apps needs Android's "Display over other apps" permission.
 /// </summary>
 public static class ClipBubble
 {
@@ -86,7 +86,7 @@ public static class ClipBubble
         logo.Background = round;
         logo.ClipToOutline = true;
         logo.Elevation = Dp(6);
-        logo.ContentDescription = Tr.T("Send what's copied to PC");
+        logo.ContentDescription = Tr.T("Send what's copied to PC. Hold to disconnect.");
         place = new WindowManagerLayoutParams(size, size, Overlay, WindowManagerFlags.NotFocusable | WindowManagerFlags.LayoutNoLimits, Format.Translucent)
         {
             Gravity = GravityFlags.Top | GravityFlags.Left,
@@ -131,14 +131,30 @@ public static class ClipBubble
         });
     }
 
+    /// <summary>Held: Courier stops, which disconnects from the PCs and takes the button away.</summary>
+    private static void Held(View view)
+    {
+        view.PerformHapticFeedback(FeedbackConstants.LongPress);
+        Say(Tr.T("Disconnected from the PC."));
+        _ = Courier.Stop();
+    }
+
     public static void Say(string message) => MainThread.BeginInvokeOnMainThread(() => Toast.MakeText(Context, message, ToastLength.Short)?.Show());
 
-    /// <summary>Moves the button with the finger; a touch that hardly moved is a tap.</summary>
+    /// <summary>Moves the button with the finger; a touch that hardly moved is a tap, and one held still is a long press.</summary>
     private sealed class Dragger : Java.Lang.Object, View.IOnTouchListener
     {
         private float startX, startY;
         private int fromX, fromY;
-        private bool moved;
+        private bool moved, held;
+        private Java.Lang.Runnable? hold;
+
+        private void CancelHold(View view)
+        {
+            if (hold is not null)
+                view.RemoveCallbacks(hold);
+            hold = null;
+        }
 
         public bool OnTouch(View? view, MotionEvent? e)
         {
@@ -147,17 +163,34 @@ public static class ClipBubble
             switch (e.Action)
             {
                 case MotionEventActions.Down:
-                    (startX, startY, fromX, fromY, moved) = (e.RawX, e.RawY, place.X, place.Y, false);
+                    (startX, startY, fromX, fromY, moved, held) = (e.RawX, e.RawY, place.X, place.Y, false, false);
+                    CancelHold(view);
+                    hold = new Java.Lang.Runnable(() =>
+                    {
+                        hold = null;
+                        if (moved)
+                            return;
+                        held = true;
+                        Held(view);
+                    });
+                    view.PostDelayed(hold, ViewConfiguration.LongPressTimeout + 100);
                     return true;
                 case MotionEventActions.Move:
                     var (dx, dy) = (e.RawX - startX, e.RawY - startY);
                     if (!moved && Math.Abs(dx) + Math.Abs(dy) < Dp(8))
                         return true;
                     moved = true;
+                    CancelHold(view);
                     (place.X, place.Y) = (fromX + (int)dx, Math.Max(0, fromY + (int)dy));
                     Windows.UpdateViewLayout(view, place);
                     return true;
+                case MotionEventActions.Cancel:
+                    CancelHold(view);
+                    return true;
                 case MotionEventActions.Up:
+                    CancelHold(view);
+                    if (held)
+                        return true;
                     if (!moved)
                     {
                         Tapped();

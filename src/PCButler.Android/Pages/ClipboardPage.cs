@@ -44,7 +44,7 @@ public sealed class ClipboardPage : AppPage
                 ClipBubble.AskAllowed();
         };
         Body.Children.Add(Theme.CardOf(Theme.Line3(null, Theme.TwoLines(Theme.Body(Tr.T("Floating button"), 14.5),
-                                                                        Theme.Faint(Tr.T("PC Butler's logo floats over every app while Courier is on. Tap it to send what's copied to the PC; drag it anywhere."), 12)),
+                                                                        Theme.Faint(Tr.T("PC Butler's logo floats over every app while Courier is on. Tap it to send what's copied to the PC, hold it to disconnect, and drag it anywhere."), 12)),
                                                    floating, 8), 16));
 #if !PLAY_STORE
         // Android decides this one in its Accessibility settings: the switch opens them (not in the Google Play build).
