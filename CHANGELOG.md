@@ -3,6 +3,10 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.2.1
+
+- Clipboard history's watchdog is now a small helper that runs beside it and checks once a minute, instead of a Windows scheduled task. Windows does not let PC Butler create scheduled tasks without administrator rights, so the 2.1.10 watchdog never started. The helper starts clipboard history again if it stops, and clipboard history starts the helper again if the helper stops. It closes by itself when you switch clipboard history off.
+
 ## 2.2.0
 
 - New tool: Photo Finder (in the Files group, with its own PhotoFinder.exe). Pick a photo and it finds the ones like it on this PC: Similar places finds the same place or scene, Same location finds photos taken nearby (from the photo's GPS), and clicking a face finds that person's other photos. It looks in Pictures, Desktop, Downloads and OneDrive\Pictures by default (Folders… changes that) and indexes them quietly in the background while the tool is open; searches already work on the photos done so far. Everything stays on the PC.

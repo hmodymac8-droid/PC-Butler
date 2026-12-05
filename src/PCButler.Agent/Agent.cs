@@ -36,9 +36,16 @@ internal sealed class Agent
         var config = ConfigStore.Load();
         Tr.Language = config.EffectiveLanguage();
         Log.Info($"Agent started: {string.Join(", ", AgentNeeds.Of(config))}");
-        // Back after a crash or a hang by itself (Windows' restart), and watched over every few minutes (see Watchdog).
+        // Back after a crash or a hang by itself (Windows' restart), and watched over by a small guard (see Watchdog).
         RegisterApplicationRestart("", 12);
         Watchdog.Back();
+        try
+        {
+            File.WriteAllText(Watchdog.AgentPidFile, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+        }
         // If the program was closed the hard way while Boost was on (and no Booster has it now).
         if (!ToolRunning("booster"))
             BoostMode.Recover();
@@ -91,8 +98,10 @@ internal sealed class Agent
         loop.After(TimeSpan.FromSeconds(30), Memory.Trim);
         loop.Every(TimeSpan.FromMinutes(1), () =>
         {
-            if (!exiting)
-                Companion(ConfigStore.Snapshot());
+            if (exiting)
+                return;
+            Companion(ConfigStore.Snapshot());
+            Watchdog.Ensure(); // the guard that brings clipboard history back if it stops
         });
         loop.Every(TimeSpan.FromMinutes(5), Memory.Trim);
         loop.Run();
