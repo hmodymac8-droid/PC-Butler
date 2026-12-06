@@ -97,6 +97,7 @@ public static class Cleaner
         return folders;
     }
 
+#if WINDOWS
     public static readonly IReadOnlyList<CleanerCategory> Categories =
     [
         new("user_temp", "Your temporary files", "Left behind by installers and programs (%TEMP%)",
@@ -120,17 +121,97 @@ public static class Cleaner
             () => Existing(Env("LOCALAPPDATA"), Env("APPDATA")), Checked: false) { Privacy = true, MaxDepth = 3, RemoveEmpty = false },
     ];
 
+#else
+    private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    private static string CacheHome => Env("XDG_CACHE_HOME") ?? Path.Combine(Home, ".cache");
+    private static string DataHome => Env("XDG_DATA_HOME") ?? Path.Combine(Home, ".local", "share");
+    private static string ConfigHome => Env("XDG_CONFIG_HOME") ?? Path.Combine(Home, ".config");
+
+    /// <summary>Linux: cache folders of Chromium browsers (every profile) and Firefox, native and Flatpak.</summary>
+    private static List<string> LinuxBrowserCaches()
+    {
+        var folders = new List<string>();
+        void Add(string folder)
+        {
+            if (Directory.Exists(folder))
+                folders.Add(folder);
+        }
+        foreach (var name in new[] { "google-chrome", "chromium", "BraveSoftware", "microsoft-edge", "vivaldi", "opera", "mozilla" })
+            Add(Path.Combine(CacheHome, name));
+        var flatpak = Path.Combine(Home, ".var", "app");
+        foreach (var app in new[] { "org.mozilla.firefox", "com.google.Chrome", "org.chromium.Chromium", "com.brave.Browser", "com.microsoft.Edge" })
+            Add(Path.Combine(flatpak, app, "cache"));
+        // Chromium keeps code and GPU caches in the profile folders under ~/.config.
+        foreach (var name in new[] { "google-chrome", "chromium", @"BraveSoftware/Brave-Browser", "microsoft-edge", "vivaldi" })
+        {
+            var root = Path.Combine(ConfigHome, name);
+            if (!Directory.Exists(root))
+                continue;
+            try
+            {
+                foreach (var profile in Directory.GetDirectories(root))
+                    foreach (var cache in new[] { "Code Cache", "GPUCache", "Service Worker/CacheStorage" })
+                        Add(Path.Combine(profile, cache));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+        return folders;
+    }
+
+    /// <summary>~/.cache without the browsers' and thumbnails' folders, which have categories of their own.</summary>
+    private static List<string> ProgramCaches()
+    {
+        try
+        {
+            var skip = new HashSet<string>(StringComparer.Ordinal)
+                { "google-chrome", "chromium", "BraveSoftware", "microsoft-edge", "vivaldi", "opera", "mozilla", "thumbnails", "pcbutler" };
+            return Directory.Exists(CacheHome) ? Directory.GetDirectories(CacheHome).Where(folder => !skip.Contains(Path.GetFileName(folder))).ToList() : [];
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    public static readonly IReadOnlyList<CleanerCategory> Categories =
+    [
+        new("user_temp", "Your temporary files", "Your own files left in /tmp and /var/tmp by installers and programs",
+            () => Existing("/tmp", "/var/tmp")),
+        new("browser_cache", "Browser caches", "Chrome, Chromium, Edge, Brave, Vivaldi, Opera and Firefox (Flatpak ones too). "
+            + "Close the browsers first; sign-ins and history are kept", LinuxBrowserCaches),
+        new("thumbnails", "Thumbnail cache", "The file manager rebuilds it as needed (~/.cache/thumbnails)",
+            () => Existing(Path.Combine(CacheHome, "thumbnails"))) { RemoveEmpty = false },
+        new("program_cache", "Program caches", "Other programs' caches in ~/.cache (pip, npm, fonts, app caches). They are rebuilt when needed",
+            ProgramCaches, Checked: false),
+        new("trash", "Trash", "Files you already threw away (~/.local/share/Trash). They can't be restored afterwards",
+            () => Existing(Path.Combine(DataHome, "Trash", "files"), Path.Combine(DataHome, "Trash", "info")), Checked: false) { Privacy = true },
+        new("crash_reports", "Crash reports and dumps", "Crash reports in /var/crash and core dumps that belong to you",
+            () => Existing("/var/crash", Path.Combine(DataHome, "apport"))),
+        new("program_logs", "Program log files", "Activity logs (.log) that programs leave in ~/.local/share, ~/.local/state and ~/.config",
+            () => Existing(DataHome, Path.Combine(Home, ".local", "state"), ConfigHome), Checked: false) { Privacy = true, MaxDepth = 3, RemoveEmpty = false },
+    ];
+
+#endif
     public static CleanerCategory ByKey(string key) => Categories.First(category => category.Key == key);
 
     private static bool Wanted(CleanerCategory category, string path)
     {
         if (category.Key == "program_logs")
             return Path.GetExtension(path).Equals(".log", StringComparison.OrdinalIgnoreCase) && !IsDatabaseLog(path);
+#if !WINDOWS
+        // In the shared /tmp only this user's own files can be deleted, so only those count.
+        if (category.Key == "user_temp")
+            return UnixOwner.IsMine(path);
+        return true;
+#else
         if (category.Key != "thumbnails")
             return true;
         var name = Path.GetFileName(path);
         return name.StartsWith("thumbcache_", StringComparison.OrdinalIgnoreCase)
                || name.StartsWith("iconcache_", StringComparison.OrdinalIgnoreCase);
+#endif
     }
 
     /// <summary>

@@ -3,6 +3,12 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.3.0
+
+- New: PC Butler for Linux. A Linux version of the app for Ubuntu, Debian, Mint, Fedora and other desktop Linux (64-bit). It has Search, Sorter, Duplicates, Storage, Cleaner, Shredder, Internet (speed test and addresses), Scan LAN, Courier, Clipboard history, Vault and History, in English and Arabic, with the same dark look and the board of tools. Get it from the repository's dist/linux folder: the .deb installs on Ubuntu, Debian and Mint with a menu entry; the .tar.gz runs on any distribution once unpacked (./pcbutler).
+- Linux: Courier is the same as on Windows and the phone, so a Linux PC connects to your Windows PCs and the PC Butler phone app by their six-digit IDs, sends and receives files, and shares copied text. The vault uses the same format too, so a vault folder copied from Windows opens on Linux.
+- Linux: deleted files go to the desktop's Trash (they show up in the file manager's Trash and History can bring them back), "Show in folder" opens the file manager with the file selected, and the Cleaner knows Linux's places (browser caches including Flatpak ones, ~/.cache, thumbnails, /tmp, the Trash, crash reports, logs). The tools that only make sense on Windows (Booster, Benchmark, Programs, Photo Finder, the FPS overlay, the File Explorer menu) are not in the Linux version.
+
 ## 2.2.1
 
 - Clipboard history's watchdog is now a small helper that runs beside it and checks once a minute, instead of a Windows scheduled task. Windows does not let PC Butler create scheduled tasks without administrator rights, so the 2.1.10 watchdog never started. The helper starts clipboard history again if it stops, and clipboard history starts the helper again if the helper stops. It closes by itself when you switch clipboard history off.

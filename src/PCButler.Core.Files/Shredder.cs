@@ -22,22 +22,34 @@ public static class Shredder
     /// <summary>Folders that are never shredded, whatever is asked: Windows, the programs, the user's whole profile, a whole drive.</summary>
     public static bool IsProtected(string path)
     {
-        var full = Path.GetFullPath(path).TrimEnd('\\');
-        if (full.Length <= 2 || Path.GetPathRoot(full)?.TrimEnd('\\') == full)
+        var separator = Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(path).TrimEnd('\\', '/');
+        if (full.Length <= 2 || Path.GetPathRoot(full)?.TrimEnd('\\', '/') == full)
             return true;
-        string[] guarded =
+#if WINDOWS
+        string[] system =
         [
             Environment.GetFolderPath(Environment.SpecialFolder.Windows), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+        ];
+        var comparison = StringComparison.OrdinalIgnoreCase;
+#else
+        // Linux: the system's own folders, and the mount points of whole drives.
+        string[] system = ["/usr", "/etc", "/bin", "/sbin", "/lib", "/lib64", "/boot", "/opt", "/var", "/proc", "/sys", "/dev", "/run", "/snap"];
+        var comparison = StringComparison.Ordinal;
+#endif
+        string[] guarded =
+        [
+            .. system, Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) ?? "",
             AppInfo.DataDir, AppContext.BaseDirectory,
         ];
-        // The folder itself, or anything that contains it. Inside Windows and the program folders nothing at all.
-        return guarded.Where(folder => folder.Length > 0).Select(folder => folder.TrimEnd('\\')).Any(folder =>
-                   full.Equals(folder, StringComparison.OrdinalIgnoreCase)
-                   || folder.StartsWith(full + "\\", StringComparison.OrdinalIgnoreCase))
-               || guarded.Take(3).Where(folder => folder.Length > 0).Any(folder =>
-                   full.StartsWith(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
+        // The folder itself, or anything that contains it. Inside the system's and the program folders nothing at all.
+        return guarded.Where(folder => folder.Length > 0).Select(folder => folder.TrimEnd('\\', '/')).Any(folder =>
+                   full.Equals(folder, comparison)
+                   || folder.StartsWith(full + separator, comparison))
+               || system.Where(folder => folder.Length > 0).Any(folder =>
+                   full.StartsWith(folder.TrimEnd('\\', '/') + separator, comparison));
     }
 
     /// <summary>Total size and number of files in what was chosen, for the confirmation.</summary>

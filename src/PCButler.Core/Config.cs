@@ -199,7 +199,11 @@ public sealed class Config
     [
         new() { Folder = "Documents", Extensions = [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".csv"] },
         new() { Folder = "Pictures", Extensions = [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".svg", ".heic", ".tif", ".tiff", ".ico"] },
+#if WINDOWS || ANDROID
         new() { Folder = "Installers Archive", Extensions = [".exe", ".msi", ".msix", ".appx"], RecycleAfterDays = 90 },
+#else
+        new() { Folder = "Installers Archive", Extensions = [".deb", ".rpm", ".appimage", ".flatpakref", ".snap", ".run", ".exe", ".msi"], RecycleAfterDays = 90 },
+#endif
         new() { Folder = "Archives", Extensions = [".zip", ".rar", ".7z", ".tar", ".gz", ".bz2", ".xz", ".iso"] },
         new() { Folder = "Videos", Extensions = [".mp4", ".mkv", ".mov", ".avi", ".wmv", ".webm", ".m4v", ".flv"] },
         new() { Folder = "Audio", Extensions = [".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".wma", ".opus"] },
@@ -395,6 +399,28 @@ public static class ConfigStore
     /// <summary>The phone's shared Download folder.</summary>
     public static string DetectDownloadsFolder() =>
         global::Android.OS.Environment.GetExternalStoragePublicDirectory(global::Android.OS.Environment.DirectoryDownloads)?.AbsolutePath ?? "/storage/emulated/0/Download";
+#elif !WINDOWS
+    /// <summary>Linux: the desktop's Downloads folder from ~/.config/user-dirs.dirs (it has a local name in some languages), else ~/Downloads.</summary>
+    public static string DetectDownloadsFolder()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        try
+        {
+            var dirs = Path.Combine(Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } config ? config : Path.Combine(home, ".config"), "user-dirs.dirs");
+            if (File.Exists(dirs))
+                foreach (var line in File.ReadLines(dirs))
+                    if (line.StartsWith("XDG_DOWNLOAD_DIR=", StringComparison.Ordinal))
+                    {
+                        var value = line["XDG_DOWNLOAD_DIR=".Length..].Trim().Trim('"').Replace("$HOME", home);
+                        if (value.Length > 0 && value != home && value != home + "/")
+                            return value;
+                    }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+        }
+        return Path.Combine(home, "Downloads");
+    }
 #else
     public static string DetectDownloadsFolder() => ShellFolder(
         "{374DE290-123F-4565-9164-39C4925E467B}",

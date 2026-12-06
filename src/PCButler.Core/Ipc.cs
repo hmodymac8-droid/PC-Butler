@@ -185,18 +185,24 @@ public static class AgentNeeds
             on.Add("Courier");
         if (config.TrackInternet)
             on.Add("Internet tracking");
+#if WINDOWS
         if (config.Usage.Record)
             on.Add("Usage recording");
+#endif
         if (config.ResumeSession)
             on.Add("Resume yesterday");
         if (config.DropZone)
             on.Add("Drop zone");
+#if WINDOWS
         if (config.Overlay.Enabled)
             on.Add("Performance overlay");
+#endif
         if (config.UsageAlerts)
             on.Add("Usage alerts");
+#if WINDOWS
         if (config.Boost.AutoApps.Count > 0)
             on.Add("Automatic Boost");
+#endif
         return on;
     }
 
@@ -209,7 +215,11 @@ public static class AgentNeeds
     /// Whether the companion (PCButler.exe --ui) has to run all the time: Courier, the drop zone
     /// and the overlay live there, since they show windows. Otherwise it starts only to show something.
     /// </summary>
-    public static bool Companion(Config config) => CourierOn(config) || config.DropZone || config.Overlay.Enabled;
+    public static bool Companion(Config config) => CourierOn(config) || config.DropZone
+#if WINDOWS
+        || config.Overlay.Enabled
+#endif
+        ;
 }
 
 /// <summary>
