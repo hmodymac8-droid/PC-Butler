@@ -232,6 +232,40 @@ public static class LanScanner
         }
     }
 
+#if !WINDOWS
+    /// <summary>Linux: the device's MAC address from the kernel's neighbour table (filled by the ping just before); "" when it is not there.</summary>
+    private static string Arp(IPAddress host)
+    {
+        try
+        {
+            // A datagram to the discard port makes the kernel ask the network who has the address (an ARP request).
+            using (var nudge = new UdpClient(AddressFamily.InterNetwork))
+                nudge.Send([0], 1, new IPEndPoint(host, 9));
+        }
+        catch (SocketException)
+        {
+        }
+        Thread.Sleep(1500);
+        try
+        {
+            // IP address  HW type  Flags  HW address  Mask  Device
+            foreach (var line in File.ReadLines("/proc/net/arp").Skip(1))
+            {
+                var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 4 && parts[0] == host.ToString() && parts[2] != "0x0")
+                {
+                    var bytes = parts[3].Split(':').Select(part => Convert.ToByte(part, 16)).ToArray();
+                    if (bytes.Length >= 6 && !bytes.All(part => part == 0) && !bytes.All(part => part == 0xFF))
+                        return FormatMac(bytes);
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)
+        {
+        }
+        return "";
+    }
+#else
     [DllImport("iphlpapi.dll", ExactSpelling = true)]
     private static extern int SendARP(uint destination, uint source, byte[] mac, ref uint length);
 
@@ -245,6 +279,7 @@ public static class LanScanner
             return "";
         return FormatMac(mac);
     }
+#endif
 
     private static async Task<List<int>> OpenPorts(IPAddress host, CancellationToken cancel)
     {

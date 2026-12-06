@@ -300,6 +300,16 @@ run the Python program.
   phone downloads straight from `main`. **Rule: every change to the Android app must rebuild
   the APK and commit `dist/android/PCButler.apk` in the same PR**, or the link hands out an
   old build. The link needs the repository to stay public.
+- Linux version (2.3.0+): `src/PCButler.Linux` is an Avalonia 11 app (net10.0) that compiles the
+  engine's source folders (PCButler.Core, .Files, .Portal, .Search) straight in, so both apps share
+  one engine; Linux-only code in them sits behind `#if !WINDOWS` (Trash in `RecycleBin.Linux.cs`,
+  `Shell.Open`/`Reveal` via xdg-open and the FileManager1 D-Bus call, Linux Cleaner categories,
+  `/proc/net/arp` for Scan LAN, XDG Downloads folder). Windows-only tools (Booster, Benchmark,
+  Programs, Photo Finder, overlay, Explorer menu, MFT search) are not in it; its Search walks the
+  home folder and mounted drives into memory. `./build-linux.sh` (needs the .NET 10 SDK and
+  dpkg-deb; runs on Linux, e.g. the cloud container) writes `dist/linux/pcbutler_<version>_amd64.deb`
+  and `dist/linux/PCButler-linux-x64.tar.gz`, both self-contained and committed like the APK.
+  The version comes from `AppInfo.Version`.
 - Git identity for this repository is set locally to `hmodymac8-droid` with GitHub's private
   address `hmodymac8-droid@users.noreply.github.com`, so no real email is published.
 - The owner asked that commits and published files not mention AI tools.

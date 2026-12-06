@@ -6,8 +6,9 @@ using System.Text;
 namespace PCButler.Core;
 
 /// <summary>Deleting always goes through the Recycle Bin, so it can be brought back.</summary>
-public static class RecycleBin
+public static partial class RecycleBin
 {
+#if WINDOWS
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct SHFILEOPSTRUCT
     {
@@ -149,4 +150,5 @@ public static class RecycleBin
         {
         }
     }
+#endif
 }

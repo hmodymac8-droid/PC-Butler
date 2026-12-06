@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- PC Butler for Linux: an Avalonia desktop app. It compiles the portable parts of the
+       Windows engine (PCButler.Core, .Files, .Search, .Portal) straight from their source
+       folders, so both versions share one engine. Windows-only code there sits behind
+       #if WINDOWS or is never called on Linux. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>PCButler.Linux</RootNamespace>
+    <AssemblyName>pcbutler</AssemblyName>
+    <NoWarn>$(NoWarn);CA1416;CS0618;SYSLIB0014</NoWarn>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <ApplicationIcon></ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\PCButler.Core\**\*.cs" Exclude="..\PCButler.Core\obj\**;..\PCButler.Core\bin\**" LinkBase="Engine\Core" />
+    <Compile Include="..\PCButler.Core.Files\**\*.cs" Exclude="..\PCButler.Core.Files\obj\**;..\PCButler.Core.Files\bin\**" LinkBase="Engine\Files" />
+    <Compile Include="..\PCButler.Core.Portal\**\*.cs" Exclude="..\PCButler.Core.Portal\obj\**;..\PCButler.Core.Portal\bin\**" LinkBase="Engine\Portal" />
+    <Compile Include="..\PCButler.Core.Search\**\*.cs" Exclude="..\PCButler.Core.Search\obj\**;..\PCButler.Core.Search\bin\**" LinkBase="Engine\Search" />
+    <EmbeddedResource Include="..\PCButler.Core\Translations\ar.json" LogicalName="PCButler.Core.ar.json" />
+    <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="PCButler.Core.CHANGELOG.md" />
+    <EmbeddedResource Include="..\..\CHANGELOG.ar.md" LogicalName="PCButler.Core.CHANGELOG.ar.md" WithCulture="false" />
+    <AvaloniaResource Include="..\PCButler.Ui\icon.png" Link="Assets\icon.png" />
+    <AvaloniaResource Include="..\PCButler.Ui\Fonts\Nunito[wght].ttf" Link="Assets\Fonts\Nunito.ttf" />
+    <AvaloniaResource Include="..\PCButler.Ui\Fonts\Almarai-Regular.ttf" Link="Assets\Fonts\Almarai-Regular.ttf" />
+    <AvaloniaResource Include="..\PCButler.Ui\Fonts\Almarai-Bold.ttf" Link="Assets\Fonts\Almarai-Bold.ttf" />
+  </ItemGroup>
+
+</Project>

@@ -294,8 +294,24 @@ public static class Shell
             return null;
         try
         {
+#if WINDOWS || ANDROID
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = false });
             return null;
+#else
+            // Linux: ask the file manager to show it selected (Nautilus, Dolphin, Nemo and others answer this), else open its folder.
+            var uri = new Uri(Path.GetFullPath(path)).AbsoluteUri;
+            var ask = new ProcessStartInfo("dbus-send") { UseShellExecute = false };
+            foreach (var argument in new[] { "--session", "--print-reply", "--dest=org.freedesktop.FileManager1", "--type=method_call",
+                         "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems", $"array:string:{uri}", "string:" })
+                ask.ArgumentList.Add(argument);
+            ask.RedirectStandardOutput = ask.RedirectStandardError = true;
+            using (var shown = Process.Start(ask))
+            {
+                if (shown is not null && shown.WaitForExit(3000) && shown.ExitCode == 0)
+                    return null;
+            }
+            return Open(Directory.Exists(path) ? path : Path.GetDirectoryName(Path.GetFullPath(path))!);
+#endif
         }
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or IOException)
         {
@@ -308,7 +324,13 @@ public static class Shell
     {
         try
         {
+#if WINDOWS || ANDROID
             Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+#else
+            var open = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+            open.ArgumentList.Add(target);
+            Process.Start(open)?.Dispose();
+#endif
             return null;
         }
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or IOException)

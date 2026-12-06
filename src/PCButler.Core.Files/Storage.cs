@@ -69,6 +69,11 @@ public static class Storage
                     // Links and junctions point elsewhere; following them would count space twice or loop.
                     if (sub.Attributes.HasFlag(FileAttributes.ReparsePoint))
                         continue;
+#if !WINDOWS
+                    // Linux: the kernel's own folders hold no files on a disk (and /proc never ends).
+                    if (sub.FullName is "/proc" or "/sys" or "/dev" or "/run" or "/tmp/.X11-unix")
+                        continue;
+#endif
                     var child = new StorageNode { Name = sub.Name, Path = sub.FullName, IsFolder = true, Parent = node };
                     Fill(child, sub, result, cancel, progress, ref folders);
                     if (child.Size > 0 || child.Files > 0)
