@@ -266,52 +266,75 @@ public static class PhonePhotos
 
     // --- small pictures ---
 
-    private static readonly Dictionary<string, LinkedListNode<(string Key, byte[] Jpeg)>> Cache = [];
-    private static readonly LinkedList<(string Key, byte[] Jpeg)> Order = new();
-    private static readonly SemaphoreSlim Readers = new(6);
-    private const int CacheSize = 500;
+    // Ready bitmaps, most recently used first, up to a byte budget: a tile scrolled back into view
+    // is drawn at once, with no decoding. Bitmaps dropped from here are not recycled (a tile may
+    // still show one); Android frees them when nothing holds them.
+    private static readonly Dictionary<string, LinkedListNode<(string Key, Bitmap Bitmap, int Bytes)>> Cache = [];
+    private static readonly LinkedList<(string Key, Bitmap Bitmap, int Bytes)> Order = new();
+    private static readonly SemaphoreSlim Readers = new(4);
+    private const long CacheBudget = 48L * 1024 * 1024;
+    private static long cached;
 
-    /// <summary>A small picture of a photo as JPEG bytes (about 256 px), from the cache or read now (off the main thread).</summary>
-    public static async Task<byte[]?> Thumbnail(Uri uri, string key)
+    /// <summary>The small picture already in memory, if it is: for a tile to draw without waiting.</summary>
+    public static Bitmap? CachedThumbnail(string key)
     {
         lock (Cache)
         {
-            if (Cache.TryGetValue(key, out var node))
-            {
-                Order.Remove(node);
-                Order.AddFirst(node);
-                return node.Value.Jpeg;
-            }
+            if (!Cache.TryGetValue(key, out var node))
+                return null;
+            Order.Remove(node);
+            Order.AddFirst(node);
+            return node.Value.Bitmap;
         }
+    }
+
+    /// <summary>
+    /// A small picture of a photo (about 256 px), from memory or read now off the main thread.
+    /// wanted is asked again once a reader is free: a tile scrolled past by then is skipped, so a
+    /// fast fling doesn't leave a queue of pictures nobody will see.
+    /// </summary>
+    public static async Task<Bitmap?> Thumbnail(Uri uri, string key, Func<bool> wanted)
+    {
+        if (CachedThumbnail(key) is { } ready)
+            return ready;
         await Readers.WaitAsync();
-        byte[]? jpeg;
+        Bitmap? bitmap;
         try
         {
-            jpeg = await Task.Run(() => MakeThumbnail(uri));
+            if (!wanted())
+                return null;
+            if (CachedThumbnail(key) is { } meanwhile)
+                return meanwhile;
+            bitmap = await Task.Run(() => MakeThumbnail(uri));
         }
         finally
         {
             Readers.Release();
         }
-        if (jpeg is null)
+        if (bitmap is null)
             return null;
         lock (Cache)
         {
-            if (!Cache.ContainsKey(key))
+            if (Cache.TryGetValue(key, out var there))
+                return there.Value.Bitmap;
+            var bytes = bitmap.ByteCount;
+            Cache[key] = Order.AddFirst((key, bitmap, bytes));
+            cached += bytes;
+            while (cached > CacheBudget && Order.Count > 1)
             {
-                Cache[key] = Order.AddFirst((key, jpeg));
-                while (Order.Count > CacheSize)
-                {
-                    Cache.Remove(Order.Last!.Value.Key);
-                    Order.RemoveLast();
-                }
+                var last = Order.Last!.Value;
+                Cache.Remove(last.Key);
+                Order.RemoveLast();
+                cached -= last.Bytes;
             }
         }
-        return jpeg;
+        return bitmap;
     }
 
-    private static byte[]? MakeThumbnail(Uri uri)
+    private static Bitmap? MakeThumbnail(Uri uri)
     {
+        // Below the screen's own work: a tile waiting a few milliseconds more is better than a dropped frame.
+        global::Android.OS.Process.SetThreadPriority(global::Android.OS.ThreadPriority.Background);
         Bitmap? bitmap = null;
         try
         {
@@ -335,20 +358,19 @@ public static class PhonePhotos
                     bitmap = turned;
                 }
             }
-            if (bitmap is null)
-                return null;
-            using var stream = new MemoryStream();
-            bitmap.Compress(Bitmap.CompressFormat.Jpeg!, 82, stream);
-            return stream.ToArray();
+            // Drawn once more on the main thread would cost a frame; ready to draw now instead.
+            bitmap?.PrepareToDraw();
+            return bitmap;
         }
         catch (Exception error) when (error is Java.Lang.Exception or IOException)
         {
+            bitmap?.Recycle();
+            bitmap?.Dispose();
             return null;
         }
         finally
         {
-            bitmap?.Recycle();
-            bitmap?.Dispose();
+            global::Android.OS.Process.SetThreadPriority(global::Android.OS.ThreadPriority.Default);
         }
     }
 
@@ -370,7 +392,10 @@ public static class PhonePhotos
         lock (Cache)
         {
             if (Cache.Remove(key, out var node))
+            {
                 Order.Remove(node);
+                cached -= node.Value.Bytes;
+            }
         }
     }
 }

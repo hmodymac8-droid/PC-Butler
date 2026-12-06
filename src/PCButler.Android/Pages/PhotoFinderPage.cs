@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-PCButler-Proprietary
+﻿// SPDX-License-Identifier: LicenseRef-PCButler-Proprietary
 // Copyright (c) 2026 hmodymac8-droid
 #if !PLAY_STORE
 using PCButler.Core;
@@ -22,17 +22,34 @@ public sealed class PhotoGridView : CollectionView
     public Action<PhotoTileItem>? LongPress { get; set; }
     public Func<string, bool> IsPicked { get; set; } = _ => false;
     public double Side { get; }
+    public int Columns { get; }
 
     public PhotoGridView()
     {
         var width = DeviceDisplay.MainDisplayInfo.Width / Math.Max(1, DeviceDisplay.MainDisplayInfo.Density);
-        var columns = Math.Max(3, (int)(width / 110));
-        Side = Math.Floor((width - 24 - (columns - 1) * 3) / columns);
-        ItemsLayout = new GridItemsLayout(columns, ItemsLayoutOrientation.Vertical) { HorizontalItemSpacing = 3, VerticalItemSpacing = 3 };
+        Columns = Math.Max(3, (int)(width / 110));
+        Side = Math.Floor((width - 24 - (Columns - 1) * 3) / Columns);
+        ItemsLayout = new GridItemsLayout(Columns, ItemsLayoutOrientation.Vertical) { HorizontalItemSpacing = 3, VerticalItemSpacing = 3 };
         ItemSizingStrategy = ItemSizingStrategy.MeasureFirstItem;
         SelectionMode = SelectionMode.None;
+        VerticalScrollBarVisibility = ScrollBarVisibility.Never;
         Margin = new Thickness(12, 0);
         ItemTemplate = new DataTemplate(() => new PhotoCell(this));
+    }
+
+    /// <summary>The tiles shown, as a list (what ItemsSource holds).</summary>
+    public IReadOnlyList<PhotoTileItem> Items => ItemsSource as IReadOnlyList<PhotoTileItem> ?? [];
+
+    protected override void OnHandlerChanged()
+    {
+        base.OnHandlerChanged();
+        // Every tile is the same size, and a few more rows kept ready either side of the screen
+        // means a short scroll back shows tiles that are already drawn.
+        if (Handler?.PlatformView is AndroidX.RecyclerView.Widget.RecyclerView list)
+        {
+            list.HasFixedSize = true;
+            list.SetItemViewCacheSize(Columns * 4);
+        }
     }
 
     internal void Seen(PhotoCell cell) => cells.Add(cell);
@@ -45,7 +62,11 @@ public sealed class PhotoGridView : CollectionView
     }
 }
 
-/// <summary>One tile: the photo's small picture, its label, the picked mark. Taps and long presses are read from Android's own view.</summary>
+/// <summary>
+/// One tile: the photo's small picture, its label, the picked mark. The picture is a ready
+/// bitmap put straight on Android's own image view (no decoding on the main thread, and a tile
+/// scrolled back to is drawn at once from memory). Taps and long presses are read from Android's own view.
+/// </summary>
 public sealed class PhotoCell : Grid
 {
     private readonly PhotoGridView grid;
@@ -55,6 +76,7 @@ public sealed class PhotoCell : Grid
     private readonly Border tick;
     private readonly Border frame;
     private global::Android.Views.View? hooked;
+    private global::Android.Graphics.Bitmap? bitmap;
 
     public PhotoCell(PhotoGridView grid)
     {
@@ -73,6 +95,7 @@ public sealed class PhotoCell : Grid
             Content = Theme.Icon("i_check_k.png", 14),
         };
         frame = new Border { StrokeThickness = 3, Stroke = Theme.Primary, BackgroundColor = Colors.Transparent, IsVisible = false, InputTransparent = true };
+        image.HandlerChanged += (_, _) => Draw();
         Children.Add(image);
         Children.Add(label);
         Children.Add(frame);
@@ -85,27 +108,46 @@ public sealed class PhotoCell : Grid
     protected override void OnBindingContextChanged()
     {
         base.OnBindingContextChanged();
-        image.Source = null;
         if (Item is not { } item)
+        {
+            Draw(null);
             return;
-        labelText.Text = item.Label;
+        }
+        if (labelText.Text != item.Label)
+            labelText.Text = item.Label;
         label.IsVisible = item.Label.Length > 0;
         Mark();
-        _ = Load(item);
+        var ready = PhonePhotos.CachedThumbnail(item.Photo.Key);
+        Draw(ready);
+        if (ready is null)
+            _ = Load(item);
     }
 
     private async Task Load(PhotoTileItem item)
     {
-        var jpeg = await PhonePhotos.Thumbnail(item.Photo.Uri, item.Photo.Key);
-        if (jpeg is null || Item != item)
+        var got = await PhonePhotos.Thumbnail(item.Photo.Uri, item.Photo.Key, () => Item == item);
+        if (got is null || Item != item)
             return;
-        image.Source = ImageSource.FromStream(() => new MemoryStream(jpeg));
+        Draw(got);
+    }
+
+    private void Draw(global::Android.Graphics.Bitmap? next)
+    {
+        bitmap = next;
+        Draw();
+    }
+
+    private void Draw()
+    {
+        if (image.Handler?.PlatformView is global::Android.Widget.ImageView view)
+            view.SetImageBitmap(bitmap);
     }
 
     public void Mark()
     {
         var on = Item is { } item && grid.IsPicked(item.Photo.Key);
-        tick.IsVisible = frame.IsVisible = on;
+        if (tick.IsVisible != on)
+            tick.IsVisible = frame.IsVisible = on;
         image.Opacity = on ? 0.8 : 1;
     }
 
@@ -131,6 +173,143 @@ public sealed class PhotoCell : Grid
 }
 
 /// <summary>
+/// A photo grid with a big handle on its right edge to drag through it fast: the handle follows
+/// the scrolling, and dragging it jumps straight to that point in the list (no scrolling through
+/// everything in between), with a bubble saying where you are: the month the photo was taken, or
+/// its likeness in search results.
+/// </summary>
+public sealed class PhotoGridFrame : Grid
+{
+    private const double HandleHeight = 72, HandleWidth = 34, TouchWidth = 64;
+
+    private readonly PhotoGridView grid;
+    private readonly Grid touch;
+    private readonly Border handle;
+    private readonly Border bubble;
+    private readonly Label bubbleText = new() { FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Theme.Text };
+    private bool dragging;
+    private double start;
+    private int jumped = -1;
+
+    public PhotoGridFrame(PhotoGridView grid)
+    {
+        this.grid = grid;
+        handle = new Border
+        {
+            WidthRequest = HandleWidth, HeightRequest = HandleHeight, BackgroundColor = Theme.Primary, StrokeThickness = 0, StrokeShape = Theme.Round(17),
+            HorizontalOptions = LayoutOptions.End, VerticalOptions = LayoutOptions.Start, Margin = new Thickness(0, 0, 4, 0), Opacity = 0.9,
+            Shadow = new Shadow { Brush = Colors.Black, Opacity = 0.35f, Radius = 8, Offset = new Point(0, 2) },
+            Content = new VerticalStackLayout
+            {
+                VerticalOptions = LayoutOptions.Center, Spacing = -4,
+                Children = { new Image { Source = "i_chevron_down_k.png", WidthRequest = 20, HeightRequest = 20, Rotation = 180 }, new Image { Source = "i_chevron_down_k.png", WidthRequest = 20, HeightRequest = 20 } },
+            },
+        };
+        // The handle is drawn 34 wide but takes touches 64 wide: easy to catch with a thumb.
+        touch = new Grid { WidthRequest = TouchWidth, HeightRequest = HandleHeight + 16, HorizontalOptions = LayoutOptions.End, VerticalOptions = LayoutOptions.Start, BackgroundColor = Colors.Transparent };
+        touch.Children.Add(handle);
+        var pan = new PanGestureRecognizer();
+        pan.PanUpdated += OnPan;
+        touch.GestureRecognizers.Add(pan);
+        bubble = new Border
+        {
+            BackgroundColor = Theme.Sheet, StrokeThickness = 0, StrokeShape = Theme.Round(14), Padding = new Thickness(14, 8),
+            HorizontalOptions = LayoutOptions.End, VerticalOptions = LayoutOptions.Start, Margin = new Thickness(0, 0, TouchWidth + 6, 0),
+            Content = bubbleText, IsVisible = false, InputTransparent = true,
+        };
+        Children.Add(grid);
+        Children.Add(bubble);
+        Children.Add(touch);
+        grid.Scrolled += (_, e) => Follow(e.FirstVisibleItemIndex, e.LastVisibleItemIndex);
+        grid.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ItemsView.ItemsSource))
+                Place(0);
+        };
+        SizeChanged += (_, _) => Place(Fraction());
+        touch.IsVisible = false;
+    }
+
+    private double Track => Math.Max(1, Height - HandleHeight - 16);
+
+    /// <summary>Only worth showing when the list is several screens long.</summary>
+    private bool Long => grid.Items.Count > grid.Columns * 10;
+
+    private double Fraction() => Track > 1 ? touch.TranslationY / Track : 0;
+
+    private void Place(double fraction)
+    {
+        touch.IsVisible = Long;
+        touch.TranslationY = Math.Clamp(fraction, 0, 1) * Track;
+        bubble.TranslationY = touch.TranslationY + (HandleHeight + 16) / 2 - 20;
+    }
+
+    /// <summary>The handle follows the list as it scrolls by finger.</summary>
+    private void Follow(int first, int last)
+    {
+        if (dragging)
+            return;
+        var count = grid.Items.Count;
+        var span = Math.Max(1, last - first + 1);
+        Place(count <= span ? 0 : (double)first / Math.Max(1, count - span));
+    }
+
+    private void OnPan(object? sender, PanUpdatedEventArgs e)
+    {
+        switch (e.StatusType)
+        {
+            case GestureStatus.Started:
+                dragging = true;
+                start = touch.TranslationY;
+                jumped = -1;
+                handle.Opacity = 1;
+                handle.ScaleY = 1.08;
+                break;
+            case GestureStatus.Running:
+                if (!dragging)
+                    return;
+                var y = Math.Clamp(start + e.TotalY, 0, Track);
+                touch.TranslationY = y;
+                bubble.TranslationY = y + (HandleHeight + 16) / 2 - 20;
+                Jump(y / Track);
+                break;
+            default:
+                dragging = false;
+                handle.Opacity = 0.9;
+                handle.ScaleY = 1;
+                bubble.IsVisible = false;
+                break;
+        }
+    }
+
+    /// <summary>Straight to that point in the list: Android lays out only the rows landed on.</summary>
+    private void Jump(double fraction)
+    {
+        var items = grid.Items;
+        if (items.Count == 0)
+            return;
+        var index = (int)Math.Round(fraction * (items.Count - 1));
+        index -= index % grid.Columns;
+        if (index == jumped)
+            return;
+        jumped = index;
+        grid.ScrollTo(index, position: ScrollToPosition.Start, animate: false);
+        var item = items[index];
+        bubbleText.Text = item.Label.Length > 0 ? item.Label : When(item.Photo.Taken);
+        bubble.IsVisible = bubbleText.Text.Length > 0;
+    }
+
+    private static string When(long taken)
+    {
+        if (taken <= 0)
+            return "";
+        var culture = Tr.IsArabic ? new System.Globalization.CultureInfo("ar-SA") { DateTimeFormat = { Calendar = new System.Globalization.GregorianCalendar() } }
+                                  : System.Globalization.CultureInfo.CurrentCulture;
+        return DateTimeOffset.FromUnixTimeMilliseconds(taken).LocalDateTime.ToString("MMMM yyyy", culture);
+    }
+}
+
+/// <summary>
 /// Photo Finder on the phone: every photo in the gallery, newest first; tap one to search with
 /// it. The photos are indexed once in the background (then only new and changed ones), all on
 /// the phone, nothing sent anywhere.
@@ -142,6 +321,9 @@ public sealed class PhotoFinderPage : AppPage
     private readonly VerticalStackLayout notes = new() { Spacing = 10 };
     private readonly PhotoGridView grid = new();
     private int shownCount = -1;
+    private List<PhonePhoto>? shownPhotos;
+    private string? notesState;
+    private bool countsShown;
 
     public PhotoFinderPage() : base("Photo Finder", tool: true)
     {
@@ -155,7 +337,7 @@ public sealed class PhotoFinderPage : AppPage
         };
         var layout = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
         layout.Add(top, 0, 0);
-        layout.Add(grid, 0, 1);
+        layout.Add(new PhotoGridFrame(grid), 0, 1);
         UseLayout(this, layout);
         grid.Tap = item => _ = Navigation.PushAsync(new PhotoQueryPage(item.Photo));
         grid.LongPress = item => PhotoActions.View(item.Photo);
@@ -187,6 +369,8 @@ public sealed class PhotoFinderPage : AppPage
     private async Task Start(bool force)
     {
         notes.Children.Clear();
+        notesState = null;
+        countsShown = false;
         if (!PhonePhotos.AllAllowed && !PhonePhotos.SomeAllowed && !await PhonePhotos.Ask())
         {
             status.Text = Tr.T("Photo Finder needs to see your photos.");
@@ -207,42 +391,79 @@ public sealed class PhotoFinderPage : AppPage
         Show();
     }
 
+    /// <summary>
+    /// The page brought up to date. Called often while indexing (about once a second), so it
+    /// only touches what changed: the cards above the grid are rebuilt only when they differ
+    /// (rebuilding them every time made the whole grid lay itself out again, a dropped frame
+    /// each time), and the grid's list only when the photos themselves changed.
+    /// </summary>
     private void Show()
     {
-        notes.Children.Clear();
-        if (PhonePhotos.SomeAllowed)
-            notes.Children.Add(Theme.CardOf(new VerticalStackLayout
-            {
-                Spacing = 10,
-                Children =
-                {
-                    Theme.Body(Tr.T("You let PC Butler see only some photos, so only those are searched. Allow all photos to search them all.")),
-                    Theme.Tonal(Tr.T("Allow all photos"), PhonePhotos.OpenSettings),
-                },
-            }, 14));
         var photos = PhotoLibrary.Photos;
-        if (PhotoLibrary.Indexing)
+        var indexing = PhotoLibrary.Indexing;
+        var state = (PhonePhotos.SomeAllowed ? "some" : "all") + (photos.Count == 0 && !indexing ? "-empty" : "");
+        if (state != notesState)
         {
-            progress.IsVisible = true;
+            notesState = state;
+            notes.Children.Clear();
+            if (PhonePhotos.SomeAllowed)
+                notes.Children.Add(Theme.CardOf(new VerticalStackLayout
+                {
+                    Spacing = 10,
+                    Children =
+                    {
+                        Theme.Body(Tr.T("You let PC Butler see only some photos, so only those are searched. Allow all photos to search them all.")),
+                        Theme.Tonal(Tr.T("Allow all photos"), PhonePhotos.OpenSettings),
+                    },
+                }, 14));
+            if (photos.Count == 0 && !indexing)
+                notes.Children.Add(Theme.Empty("i_image_m.png", Tr.T("No photos found on this phone")));
+        }
+        if (progress.IsVisible != indexing)
+            progress.IsVisible = indexing;
+        if (indexing)
+        {
             progress.Progress = PhotoLibrary.Total > 0 ? (double)PhotoLibrary.Done / PhotoLibrary.Total : 0;
             status.Text = PhotoLibrary.Total > 0
                 ? Tr.T("Indexing photos: {0} of {1}. Searches already work on the ones done.", PhotoLibrary.Done.ToString("N0"), PhotoLibrary.Total.ToString("N0"))
                 : Tr.T("Looking for photos…");
+            countsShown = false;
         }
-        else
+        else if (!countsShown)
         {
-            progress.IsVisible = false;
-            var all = PhotoLibrary.Index.All();
-            status.Text = Tr.T("{0} photos indexed  ·  {1} with faces  ·  {2} with a place", all.Count(entry => !entry.Failed).ToString("N0"),
-                               all.Count(entry => entry.Faces.Length > 0).ToString("N0"), all.Count(entry => entry.HasPlace).ToString("N0"));
+            countsShown = true;
+            _ = ShowCounts();
         }
-        if (photos.Count != shownCount)
+        if (!ReferenceEquals(photos, shownPhotos))
         {
-            shownCount = photos.Count;
-            grid.ItemsSource = photos.Select(photo => new PhotoTileItem(photo, "")).ToList();
+            shownPhotos = photos;
+            if (photos.Count != shownCount)
+            {
+                shownCount = photos.Count;
+                grid.ItemsSource = photos.Select(photo => new PhotoTileItem(photo, "")).ToList();
+            }
         }
-        if (photos.Count == 0 && !PhotoLibrary.Indexing)
-            notes.Children.Add(Theme.Empty("i_image_m.png", Tr.T("No photos found on this phone")));
+    }
+
+    /// <summary>How many photos are indexed, with faces, with a place: counted off the main thread, once indexing is done.</summary>
+    private async Task ShowCounts()
+    {
+        var (indexed, faces, places) = await Task.Run(() =>
+        {
+            int indexed = 0, faces = 0, places = 0;
+            foreach (var entry in PhotoLibrary.Index.All())
+            {
+                if (!entry.Failed)
+                    indexed++;
+                if (entry.Faces.Length > 0)
+                    faces++;
+                if (entry.HasPlace)
+                    places++;
+            }
+            return (indexed, faces, places);
+        });
+        if (!PhotoLibrary.Indexing)
+            status.Text = Tr.T("{0} photos indexed  ·  {1} with faces  ·  {2} with a place", indexed.ToString("N0"), faces.ToString("N0"), places.ToString("N0"));
     }
 }
 
@@ -513,7 +734,7 @@ public sealed class PhotoResultsPage : AppPage
         };
         var layout = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
         layout.Add(top, 0, 0);
-        layout.Add(grid, 0, 1);
+        layout.Add(new PhotoGridFrame(grid), 0, 1);
         PhotoFinderPage.UseLayout(this, layout);
 
         grid.IsPicked = key => picked.Contains(key);

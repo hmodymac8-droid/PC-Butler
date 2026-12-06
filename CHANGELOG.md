@@ -3,6 +3,10 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.3.1
+
+- Phone app (Android 1.2.18): Photo Finder scrolls smoothly. Indexing now runs below the screen's priority, so it no longer steals frames while you scroll; the small pictures are kept ready in memory and drawn straight away, and tiles you fling past are skipped instead of being read for nothing. The page no longer redraws itself every second while indexing.
+- Photo Finder on the phone: a big handle on the right edge of the photo grid. Drag it to jump anywhere in your photos at once, with a bubble that shows the month you're at (or the likeness, in search results).
 ## 2.3.0
 
 - New: PC Butler for Linux. A Linux version of the app for Ubuntu, Debian, Mint, Fedora and other desktop Linux (64-bit). It has Search, Sorter, Duplicates, Storage, Cleaner, Shredder, Internet (speed test and addresses), Scan LAN, Courier, Clipboard history, Vault and History, in English and Arabic, with the same dark look and the board of tools. Get it from the repository's dist/linux folder: the .deb installs on Ubuntu, Debian and Mint with a menu entry; the .tar.gz runs on any distribution once unpacked (./pcbutler).
