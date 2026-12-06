@@ -7,11 +7,13 @@ Each version is a heading that starts with `##`, followed by lines that start wi
 
 - Phone app (Android 1.2.18): Photo Finder scrolls smoothly. Indexing now runs below the screen's priority, so it no longer steals frames while you scroll; the small pictures are kept ready in memory and drawn straight away, and tiles you fling past are skipped instead of being read for nothing. The page no longer redraws itself every second while indexing.
 - Photo Finder on the phone: a big handle on the right edge of the photo grid. Drag it to jump anywhere in your photos at once, with a bubble that shows the month you're at (or the likeness, in search results).
+
 ## 2.3.0
 
 - New: PC Butler for Linux. A Linux version of the app for Ubuntu, Debian, Mint, Fedora and other desktop Linux (64-bit). It has Search, Sorter, Duplicates, Storage, Cleaner, Shredder, Internet (speed test and addresses), Scan LAN, Courier, Clipboard history, Vault and History, in English and Arabic, with the same dark look and the board of tools. Get it from the repository's dist/linux folder: the .deb installs on Ubuntu, Debian and Mint with a menu entry; the .tar.gz runs on any distribution once unpacked (./pcbutler).
 - Linux: Courier is the same as on Windows and the phone, so a Linux PC connects to your Windows PCs and the PC Butler phone app by their six-digit IDs, sends and receives files, and shares copied text. The vault uses the same format too, so a vault folder copied from Windows opens on Linux.
 - Linux: deleted files go to the desktop's Trash (they show up in the file manager's Trash and History can bring them back), "Show in folder" opens the file manager with the file selected, and the Cleaner knows Linux's places (browser caches including Flatpak ones, ~/.cache, thumbnails, /tmp, the Trash, crash reports, logs). The tools that only make sense on Windows (Booster, Benchmark, Programs, Photo Finder, the FPS overlay, the File Explorer menu) are not in the Linux version.
+- Linux: install steps for Ubuntu, Debian, Mint, Fedora and Arch are in dist/linux/README.md (in English and Arabic), and the main README now mentions the Linux version.
 
 ## 2.2.1
 
