@@ -144,6 +144,17 @@ public static class PhotoLibrary
                 Interlocked.Exchange(ref last, now);
                 progress(done, total);
                 Tell();
+            }, onWorker: () =>
+            {
+                // Indexing gives way to the screen: at background priority the scrolling and the
+                // small pictures come first, and the photos are analysed with the time left over.
+                try
+                {
+                    global::Android.OS.Process.SetThreadPriority(global::Android.OS.ThreadPriority.Background);
+                }
+                catch (Java.Lang.Exception)
+                {
+                }
             });
         }
         catch (Exception error) when (error is not OutOfMemoryException)

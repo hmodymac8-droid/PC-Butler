@@ -186,15 +186,19 @@ public sealed class PhotoIndexer(PhotoIndex index, PhotoAnalyzer analyzer, Func<
         return gone.Count;
     }
 
-    /// <summary>Analyse the pending photos. progress gets (done, total) now and then.</summary>
-    public async Task Run(IReadOnlyList<PhotoItem> pending, int workers, CancellationToken cancel, Action<int, int>? progress = null)
+    /// <summary>
+    /// Analyse the pending photos, each worker on a thread of its own. progress gets (done, total)
+    /// now and then; onWorker runs first on each worker's thread (the phone lowers its priority
+    /// there, so the screen stays smooth while it indexes).
+    /// </summary>
+    public async Task Run(IReadOnlyList<PhotoItem> pending, int workers, CancellationToken cancel, Action<int, int>? progress = null, Action? onWorker = null)
     {
         var done = 0;
         var next = -1;
         progress?.Invoke(0, pending.Count);
-        async Task Work()
+        void Work()
         {
-            await Task.Yield();
+            onWorker?.Invoke();
             while (!cancel.IsCancellationRequested)
             {
                 var i = Interlocked.Increment(ref next);
@@ -208,7 +212,8 @@ public sealed class PhotoIndexer(PhotoIndex index, PhotoAnalyzer analyzer, Func<
         }
         try
         {
-            await Task.WhenAll(Enumerable.Range(0, Math.Max(1, workers)).Select(_ => Task.Run(Work, CancellationToken.None)));
+            await Task.WhenAll(Enumerable.Range(0, Math.Max(1, workers))
+                                           .Select(_ => Task.Factory.StartNew(Work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
         }
         finally
         {
