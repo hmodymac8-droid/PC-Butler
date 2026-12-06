@@ -35,8 +35,9 @@ public static class ToolKit
             var intent = new Intent(Intent.ActionView);
             intent.SetDataAndType(doc.Uri, type);
             intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.NewTask);
-            App.LeavingOnPurpose();
             context.StartActivity(Intent.CreateChooser(intent, Tr.T("Open with"))!.AddFlags(ActivityFlags.NewTask));
+            // After it started: had it failed, the flag would stay set and the vault wouldn't lock when the app closes next.
+            App.LeavingOnPurpose();
             return true;
         }
         catch (Exception error) when (error is ActivityNotFoundException or Java.Lang.Exception)
@@ -46,16 +47,19 @@ public static class ToolKit
     }
 
     /// <summary>The kind of a file, for the chips: documents, images, videos, audio, apk, archives, or "".</summary>
-    public static string Kind(string name) => Path.GetExtension(name).ToLowerInvariant() switch
+    public static string Kind(string name)
     {
-        ".apk" or ".apks" or ".xapk" => "apk",
-        _ when Theme.TileFor(name) == Theme.ImageTile => "images",
-        _ when Theme.TileFor(name) == Theme.VideoTile => "videos",
-        _ when Theme.TileFor(name) == Theme.AudioTile => "audio",
-        _ when Theme.TileFor(name) == Theme.DocTile => "documents",
-        _ when Theme.TileFor(name) == Theme.ArchiveTile => "archives",
-        _ => "",
-    };
+        if (Path.GetExtension(name).ToLowerInvariant() is ".apk" or ".apks" or ".xapk")
+            return "apk";
+        // The tile worked out once per file, not once per kind (this runs for every file the tools look at).
+        var tile = Theme.TileFor(name);
+        return tile == Theme.ImageTile ? "images"
+             : tile == Theme.VideoTile ? "videos"
+             : tile == Theme.AudioTile ? "audio"
+             : tile == Theme.DocTile ? "documents"
+             : tile == Theme.ArchiveTile ? "archives"
+             : "";
+    }
 
     /// <summary>A file's line: its tile, its name, where it is and its size, and maybe something at the end.</summary>
     public static Grid FileRow(Doc file, View? end = null)

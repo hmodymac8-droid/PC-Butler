@@ -33,7 +33,9 @@ public sealed class StoragePage : AppPage
     private readonly Label binText = Theme.Faint("", 12.5);
     private StorageResult? result;
     private StorageNode? shown;
-    private readonly Dictionary<string, Doc> docs = new(StringComparer.Ordinal);
+    // Replaced whole when a scan ends (on the screen's thread), never filled while in use: a scan
+    // runs in the background and a newer one may start before an older one notices it was cancelled.
+    private Dictionary<string, Doc> docs = new(StringComparer.Ordinal);
     private CancellationTokenSource? scanning;
 
     public StoragePage() : base("Storage")
@@ -120,9 +122,11 @@ public sealed class StoragePage : AppPage
         ticking.Interval = TimeSpan.FromMilliseconds(300);
         ticking.Tick += (_, _) => scanStatus.Text = current;
         ticking.Start();
+        var found = new Dictionary<string, Doc>(StringComparer.Ordinal);
         try
         {
-            result = await Task.Run(() => Measure(trees, cancel, folder => current = folder), cancel);
+            result = await Task.Run(() => Measure(trees, found, cancel, folder => current = folder), cancel);
+            docs = found;
         }
         catch (OperationCanceledException)
         {
@@ -142,9 +146,8 @@ public sealed class StoragePage : AppPage
     /// The chosen folders measured, as one tree: each folder's size, the biggest files, and
     /// the big ones listed apart. A folder inside another chosen one is counted once.
     /// </summary>
-    private StorageResult Measure(List<global::Android.Net.Uri> trees, CancellationToken cancel, Action<string> progress)
+    private static StorageResult Measure(List<global::Android.Net.Uri> trees, Dictionary<string, Doc> docs, CancellationToken cancel, Action<string> progress)
     {
-        docs.Clear();
         var top = new StorageNode { Name = Tr.T("Your folders"), Path = "/", IsFolder = true };
         var result = new StorageResult { Root = top };
         var roots = trees.Select(Folders.Root).OfType<Doc>().OrderBy(root => root.Path.Length).ToList();
@@ -155,7 +158,7 @@ public sealed class StoragePage : AppPage
                 continue;
             seen.Add(root.Path);
             var node = new StorageNode { Name = root.Path, Path = root.Path, IsFolder = true, Parent = top };
-            Fill(node, root, result, cancel, progress);
+            Fill(node, root, result, docs, cancel, progress);
             top.Children.Add(node);
             top.Size += node.Size;
             top.Files += node.Files;
@@ -165,7 +168,7 @@ public sealed class StoragePage : AppPage
         return result;
     }
 
-    private void Fill(StorageNode node, Doc folder, StorageResult result, CancellationToken cancel, Action<string> progress)
+    private static void Fill(StorageNode node, Doc folder, StorageResult result, Dictionary<string, Doc> docs, CancellationToken cancel, Action<string> progress)
     {
         cancel.ThrowIfCancellationRequested();
         progress(folder.Path);
@@ -175,7 +178,7 @@ public sealed class StoragePage : AppPage
             if (child.IsFolder)
             {
                 var sub = new StorageNode { Name = child.Name, Path = child.Path, IsFolder = true, Parent = node };
-                Fill(sub, child, result, cancel, progress);
+                Fill(sub, child, result, docs, cancel, progress);
                 if (sub.Size > 0 || sub.Files > 0)
                     node.Children.Add(sub);
                 node.Size += sub.Size;
@@ -256,7 +259,9 @@ public sealed class StoragePage : AppPage
     {
         if (!await Ask(Tr.T("Move {0} file(s) to PC Butler's Recycle Bin? They can be put back from there, below.", 1) + "\n\n" + file.Name + "\n\n" + DuplicatesPage.SpaceNote, Tr.T("Delete")))
             return;
-        var (_, errors) = await Task.Run(() => DuplicatesPage.Bin([docs[file.Path]]));
+        if (!docs.TryGetValue(file.Path, out var doc))
+            return; // a newer scan no longer found it
+        var (_, errors) = await Task.Run(() => DuplicatesPage.Bin([doc]));
         if (errors.Count == 0)
         {
             result?.BigFiles.RemoveAll(item => item.Path == file.Path);
@@ -330,7 +335,8 @@ public sealed class StoragePage : AppPage
         var items = RecycleBin.Items();
         if (items.Count == 0 || !await Ask(Tr.T("Delete the {0} file(s) in the Recycle Bin for good? This cannot be undone.", items.Count), Tr.T("Empty")))
             return;
-        RecycleBin.Empty();
+        // Off the screen's thread: deleting many big files takes a while.
+        await Task.Run(RecycleBin.Empty);
         ShowBin();
         Shown();
     }

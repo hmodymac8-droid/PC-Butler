@@ -93,6 +93,7 @@ public abstract class AppPage : ContentPage
         for (var column = 0; column < 3; column++)
             grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
         Action close = () => { };
+        var picked = false; // a quick second tap while the sheet slides away would open the tool twice
         for (var index = 0; index < AllTools.Length; index++)
         {
             var (name, icon, open) = AllTools[index];
@@ -113,6 +114,9 @@ public abstract class AppPage : ContentPage
             var tab = index;
             cell.Tapped(async () =>
             {
+                if (picked)
+                    return;
+                picked = true;
                 close();
                 if (here)
                     return;
@@ -154,7 +158,7 @@ public abstract class AppPage : ContentPage
         Root.Add(bar, 0, 1);
     }
 
-    protected override bool OnBackButtonPressed() => Sheets.CloseTop() || base.OnBackButtonPressed();
+    protected override bool OnBackButtonPressed() => Sheets.CloseTop(Root) || base.OnBackButtonPressed();
 
     protected override void OnAppearing()
     {
@@ -177,10 +181,17 @@ public abstract class AppPage : ContentPage
     protected View FoldersChips(string page, Action changed)
     {
         var row = new HorizontalStackLayout { Spacing = 8 };
+        string? shown = null;
         void Show()
         {
+            // Runs each time the page appears: the chips are only built again when the list changed.
+            var trees = Folders.For(page);
+            var key = string.Join("\n", trees.Select(tree => tree.ToString()));
+            if (key == shown)
+                return;
+            shown = key;
             row.Children.Clear();
-            foreach (var tree in Folders.For(page))
+            foreach (var tree in trees)
             {
                 var name = new Label { Text = Folders.Label(tree), FontSize = 13.5, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center, LineBreakMode = LineBreakMode.NoWrap };
                 var remove = Theme.IconButton("i_x_w.png", async () =>

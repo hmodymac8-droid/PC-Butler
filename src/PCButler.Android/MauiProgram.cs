@@ -12,7 +12,19 @@ public static class MauiProgram
         builder.UseMauiApp<App>();
         Tr.Language = ConfigStore.Load().EffectiveLanguage();
         SharedFiles.ClearOld();
-        RecycleBin.EmptyOlderThan(TimeSpan.FromDays(RecycleBin.KeepDays));
+        // Off the start: reading the bin's index and deleting old files needn't hold up the first screen
+        // (RecycleBin locks its own index). A failure here must not stop the app from opening.
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                RecycleBin.EmptyOlderThan(TimeSpan.FromDays(RecycleBin.KeepDays));
+            }
+            catch (Exception error)
+            {
+                Log.Warning($"Old files in the Recycle Bin could not be removed: {error.Message}");
+            }
+        });
         // Entries sit in their own rounded boxes: no Android underline under the text.
         Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("NoUnderline", (handler, _) =>
             handler.PlatformView.BackgroundTintList = global::Android.Content.Res.ColorStateList.ValueOf(global::Android.Graphics.Color.Transparent));

@@ -49,7 +49,17 @@ public sealed class AppsPage : AppPage
     {
         loaded = true;
         countText.Text = Tr.T("Looking for apps…");
-        apps = await Task.Run(Read);
+        try
+        {
+            apps = await Task.Run(Read);
+        }
+        catch (Java.Lang.Exception error)
+        {
+            // The package manager can fail (a list too large for Android to pass): the page stays usable.
+            Log.Warning($"Apps could not be listed: {error.Message}");
+            loaded = false;
+        }
+        lines.Clear();
         Show();
     }
 
@@ -129,18 +139,32 @@ public sealed class AppsPage : AppPage
             rows.Children.Add(Theme.Empty("i_app_window_m.png", Tr.T("No apps found")));
         foreach (var app in list)
         {
-            View tile = app.Icon is { } icon
-                ? new Image { Source = icon, WidthRequest = 40, HeightRequest = 40, VerticalOptions = LayoutOptions.Center }
-                : Theme.Tile(("i_app_window_m.png", Theme.PrimarySoft), 40);
-            var name = new Label { Text = app.Name, FontSize = 14.5, FontAttributes = FontAttributes.Bold, TextColor = Theme.Text, LineBreakMode = LineBreakMode.TailTruncation };
-            var line = Theme.Line3(tile, Theme.TwoLines(name, Theme.Faint($"{Tr.T(app.Category)}  ·  {Size(app.Size)}", 12)),
-                                   Theme.Icon(Tr.IsArabic ? "i_chevron_left_g.png" : "i_chevron_right_g.png", 16));
-            line.Padding = new Thickness(16, 10);
-            line.Tapped(() => _ = Manage(app));
             if (rows.Children.Count > 0)
                 rows.Children.Add(Theme.Divider().Margin(16, 0, 16, 0));
-            rows.Children.Add(line);
+            rows.Children.Add(LineOf(app));
         }
+    }
+
+    /// <summary>
+    /// Each app's line is made once per look at the apps: typing in the search box or switching a
+    /// chip shows the same lines again, instead of making (and decoding the icon of) every one anew.
+    /// </summary>
+    private readonly Dictionary<AppItem, View> lines = new(ReferenceEqualityComparer.Instance);
+
+    private View LineOf(AppItem app)
+    {
+        if (lines.TryGetValue(app, out var made))
+            return made;
+        View tile = app.Icon is { } icon
+            ? new Image { Source = icon, WidthRequest = 40, HeightRequest = 40, VerticalOptions = LayoutOptions.Center }
+            : Theme.Tile(("i_app_window_m.png", Theme.PrimarySoft), 40);
+        var name = new Label { Text = app.Name, FontSize = 14.5, FontAttributes = FontAttributes.Bold, TextColor = Theme.Text, LineBreakMode = LineBreakMode.TailTruncation };
+        var line = Theme.Line3(tile, Theme.TwoLines(name, Theme.Faint($"{Tr.T(app.Category)}  ·  {Size(app.Size)}", 12)),
+                               Theme.Icon(Tr.IsArabic ? "i_chevron_left_g.png" : "i_chevron_right_g.png", 16));
+        line.Padding = new Thickness(16, 10);
+        line.Tapped(() => _ = Manage(app));
+        lines[app] = line;
+        return line;
     }
 
     private async Task Manage(AppItem app)
@@ -152,23 +176,27 @@ public sealed class AppsPage : AppPage
         var choice = await Choose(app.Name, choices, ("i_app_window_m.png", Theme.PrimarySoft));
         try
         {
-            App.LeavingOnPurpose();
+            // "Leaving on purpose" only once Android's screen is really on its way: set when the sheet
+            // was just closed, it stayed set and kept the vault from locking the next time the app closed.
             if (choice == open && Context.PackageManager!.GetLaunchIntentForPackage(app.Package) is { } launch)
             {
                 launch.AddFlags(ActivityFlags.NewTask);
                 Context.StartActivity(launch);
+                App.LeavingOnPurpose();
             }
             else if (choice == info)
             {
                 var intent = new Intent(global::Android.Provider.Settings.ActionApplicationDetailsSettings, global::Android.Net.Uri.Parse("package:" + app.Package));
                 intent.AddFlags(ActivityFlags.NewTask);
                 Context.StartActivity(intent);
+                App.LeavingOnPurpose();
             }
             else if (choice == uninstall)
             {
                 var intent = new Intent(Intent.ActionDelete, global::Android.Net.Uri.Parse("package:" + app.Package));
                 intent.AddFlags(ActivityFlags.NewTask);
                 Context.StartActivity(intent);
+                App.LeavingOnPurpose();
                 ActivityLog.Record("apps", "Uninstall asked", app.Name);
                 loaded = false; // look again when the page shows next
             }

@@ -135,8 +135,11 @@ public sealed class VaultPage : AppPage
         // Without use for the chosen time: locked, wherever the app is.
         Dispatcher.StartTimer(TimeSpan.FromSeconds(15), () =>
         {
+            // The settings file is read only while the vault is open: not every 15 seconds for nothing.
+            if (vault is null || busy)
+                return true;
             var minutes = ConfigStore.Load().Vault.LockMinutes;
-            if (vault is not null && !busy && minutes > 0 && DateTime.UtcNow - App.LastUsed > TimeSpan.FromMinutes(minutes))
+            if (minutes > 0 && DateTime.UtcNow - App.LastUsed > TimeSpan.FromMinutes(minutes))
                 Lock();
             return true;
         });
@@ -572,13 +575,24 @@ public sealed class VaultPage : AppPage
                    folders.Count, files.Count, inside);
         if (!await Ask(question, Tr.T("Delete")))
             return false;
-        var errors = await Task.Run(() =>
+        // Busy, so the auto-lock doesn't close the vault's copies while these are being deleted.
+        busy = true;
+        List<string> errors;
+        try
         {
-            var problems = current.Delete(files).Errors;
-            foreach (var folder in folders)
-                problems.AddRange(current.DeleteFolder(folder).Errors);
-            return problems;
-        });
+            errors = await Task.Run(() =>
+            {
+                var problems = current.Delete(files).Errors;
+                foreach (var folder in folders)
+                    problems.AddRange(current.DeleteFolder(folder).Errors);
+                return problems;
+            });
+        }
+        finally
+        {
+            busy = false;
+            App.Used();
+        }
         if (errors.Count > 0)
             await Say(string.Join("\n", errors.Take(8)));
         ShowState();
@@ -686,6 +700,9 @@ public sealed class VaultPage : AppPage
                         waiting.Push(child);
                         continue;
                     }
+                    // Two names that SafeName makes the same must not share one copy: the original of
+                    // the one overwritten would be deleted below without being in the vault.
+                    place = Sorter.UniqueDestination(Path.GetDirectoryName(place)!, Path.GetFileName(place));
                     try
                     {
                         using (var input = Folders.OpenRead(child))
@@ -696,6 +713,14 @@ public sealed class VaultPage : AppPage
                     catch (Exception error) when (error is IOException or Java.Lang.Exception or UnauthorizedAccessException)
                     {
                         errors.Add($"{child.Name}: {error.Message}");
+                        // A half-written copy must not be encrypted into the vault as if it were the file.
+                        try
+                        {
+                            File.Delete(place);
+                        }
+                        catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+                        {
+                        }
                     }
                 }
             }
@@ -755,9 +780,20 @@ public sealed class VaultPage : AppPage
                     input.CopyTo(output);
                 // Under its own name, not the " (1)" a second copy in the private folder may have got.
                 var (count, problems) = vault.Add([(copy, dir)]);
-                if (count == 1 && vault.Items[^1].Name != name)
-                    vault.Rename(vault.Items[^1], name);
                 errors.AddRange(problems);
+                if (count == 1 && vault.Items[^1].Name != name)
+                {
+                    // When the name is taken in that vault folder it keeps the " (1)" one; the file is in
+                    // the vault either way, so its original is still removed below.
+                    try
+                    {
+                        vault.Rename(vault.Items[^1], name);
+                    }
+                    catch (VaultException error)
+                    {
+                        Log.Warning($"Vault: a file added kept the name {vault.Items[^1].Name}: {error.Message}");
+                    }
+                }
                 if (count == 0)
                     continue;
                 added++;

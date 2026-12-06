@@ -27,7 +27,8 @@ public sealed class DuplicatesPage : AppPage
     private readonly Border bar;
     // Each group: its files, and the one kept (-1: the whole group is kept).
     private readonly List<Group> found = [];
-    private readonly Dictionary<string, Doc> docs = new(StringComparer.Ordinal);
+    // The files of the scan shown: replaced whole on the screen's thread when a scan ends.
+    private Dictionary<string, Doc> docs = new(StringComparer.Ordinal);
     private CancellationTokenSource? scanning;
 
     public DuplicatesPage() : base("Duplicates")
@@ -83,18 +84,24 @@ public sealed class DuplicatesPage : AppPage
         status.IsVisible = true;
         status.Text = Tr.T("Looking for files…");
         List<DuplicateGroup> result;
+        // This scan's own files: a newer scan may start before this one notices it was cancelled,
+        // and must not empty or fill the list this one is still reading.
+        var known = new Dictionary<string, Doc>(StringComparer.Ordinal);
         try
         {
             result = await Task.Run(() =>
             {
                 // Folders inside each other are walked once; each file is known by its path.
-                docs.Clear();
                 foreach (var root in trees.Select(Folders.Root).OfType<Doc>())
                     foreach (var doc in Folders.Files(root, cancel))
-                        docs.TryAdd(doc.Path, doc);
-                var files = docs.Values.Select(doc => new DuplicateEntry(doc.Path, doc.Size, doc.Modified)).ToList();
-                Duplicates.OpenFile = Open;
-                MainThread.BeginInvokeOnMainThread(() => status.Text = Tr.T("Comparing {0} file(s)…", files.Count));
+                        known.TryAdd(doc.Path, doc);
+                var files = known.Values.Select(doc => new DuplicateEntry(doc.Path, doc.Size, doc.Modified)).ToList();
+                Duplicates.OpenFile = path => Open(known, path);
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (!cancel.IsCancellationRequested)
+                        status.Text = Tr.T("Comparing {0} file(s)…", files.Count);
+                });
                 return Duplicates.Find(files, key, cancel);
             }, cancel);
         }
@@ -102,6 +109,14 @@ public sealed class DuplicatesPage : AppPage
         {
             return;
         }
+        catch (Exception error) when (error is IOException or Java.Lang.Exception)
+        {
+            status.Text = error.Message;
+            return;
+        }
+        if (cancel.IsCancellationRequested)
+            return; // a newer scan has started: its results are the ones to show
+        docs = known;
         status.IsVisible = false; // done: "Comparing… files" no longer stays under the results
         if (result.Count == 0)
         {
@@ -202,11 +217,13 @@ public sealed class DuplicatesPage : AppPage
     }
 
     /// <summary>A file of the chosen folders, opened to compare contents.</summary>
-    private Stream Open(string path)
+    private static Stream Open(Dictionary<string, Doc> known, string path)
     {
+        if (!known.TryGetValue(path, out var doc))
+            throw new IOException(Tr.T("it is no longer there"));
         try
         {
-            return Folders.OpenRead(docs[path]);
+            return Folders.OpenRead(doc);
         }
         catch (Java.Lang.Exception error)
         {

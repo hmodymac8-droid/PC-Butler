@@ -412,12 +412,17 @@ public static class Sheets
     private static readonly Stack<(Grid Host, View Layer, Action Close)> open = [];
 
     /// <summary>A sheet is up: Back closes it instead of leaving the page.</summary>
-    public static bool CloseTop()
+    /// <remarks>host: only a sheet over that page, so Back on one tab doesn't close a sheet left open on another (unseen) one.</remarks>
+    public static bool CloseTop(Grid? host = null)
     {
-        if (open.Count == 0)
-            return false;
-        open.Peek().Close();
-        return true;
+        foreach (var item in open)
+        {
+            if (host is not null && item.Host != host)
+                continue;
+            item.Close();
+            return true;
+        }
+        return false;
     }
 
     /// <summary>The content in a sheet over the page; the returned action closes it. closed runs once it is gone.</summary>
@@ -455,7 +460,15 @@ public static class Sheets
             open.Clear();
             foreach (var item in rest)
                 open.Push(item);
-            await Task.WhenAll(panel.TranslateTo(0, 500, 180, Easing.CubicIn), dim.FadeTo(0, 180));
+            try
+            {
+                await Task.WhenAll(panel.TranslateTo(0, 500, 180, Easing.CubicIn), dim.FadeTo(0, 180));
+            }
+            catch (Exception)
+            {
+                // The page is no longer on the screen (a tool closed under its sheet): nothing to animate.
+                // This runs as async void: an exception here would close the app.
+            }
             host.Remove(layer);
             stack.Children.Remove(content); // so the same content can go into another sheet later
             closed?.Invoke();
