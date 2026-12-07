@@ -3,6 +3,11 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.3.4
+
+- Fixed: after closing PC Butler from the tray (clipboard history keeps running), opening Clipboard, Search or another tool sometimes did nothing at all. A new launch handed itself to a copy that was still closing, and that copy went away without showing anything. Now a launch waits for the running copy to say its window came up; if it doesn't, the launch opens the window itself (and ends a stuck copy that has no window).
+- While only clipboard history runs after the tray's Exit, the shortcuts that open something keep working too: open PC Butler, the search box, the command palette, Search and Courier.
+
 ## 2.3.3
 
 - Phone app (Android 1.2.19): fixed "PC Butler keeps stopping". Android 15 lets an app keep a background "data sync" connection for only 6 hours a day, and when Courier's time ran out Android closed the whole app, and closed it again each time Courier tried to start. Courier now runs as a connection to your PCs, which has no such limit, and if Android ever refuses it or its time is up, Courier stops quietly instead of taking the app down. Photo Finder's indexing stops quietly at that limit too and goes on next time.

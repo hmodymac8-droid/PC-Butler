@@ -10,14 +10,15 @@ namespace PCButler.Agent;
 /// the clipboard list's shortcut, while the rest of PC Butler is closed (the tray's Exit, or PC Butler not
 /// set to start with Windows). It works like a service but runs in the signed-in user's session, since a
 /// real Windows service cannot see anyone's clipboard. No tray icon, a few MB of memory. It ends by itself
-/// as soon as the full agent runs (which records then) or clipboard history is switched off.
+/// as soon as the full agent runs (which records then) or clipboard history is switched off. The shortcuts
+/// that only open a window (the board, the search box, the command palette) keep working here too.
 /// </summary>
 internal sealed class ClipKeeper
 {
     private readonly MessageLoop loop = new();
     private ClipRecorder recorder = null!;
     private Shortcuts shortcuts = null!;
-    private string applied = "";
+    private string applied = "", appliedKeys = "";
     private bool leaving;
 
     public static string MutexName => @"Local\PCButler.ClipKeeper" + CrossProcess.Scope;
@@ -31,8 +32,9 @@ internal sealed class ClipKeeper
         // Back by itself after a crash or a hang (Windows' restart); the guard (see Watchdog) covers the rest.
         Native.RegisterApplicationRestart("--clipboard", 12);
         recorder = new ClipRecorder(loop);
-        shortcuts = new Shortcuts(loop, _ => { }, Agent.ShowPicker);
+        shortcuts = new Shortcuts(loop, OpenFor, Agent.ShowPicker);
         Apply(config.Clipboard);
+        ApplyKeys(config.Hotkeys);
         loop.Every(TimeSpan.FromSeconds(2), Check);
         loop.Every(TimeSpan.FromMinutes(1), Watchdog.Ensure);
         loop.After(TimeSpan.FromSeconds(5), Watchdog.Ensure);
@@ -49,6 +51,19 @@ internal sealed class ClipKeeper
             Log.Warning($"Clipboard manager: {problem}");
     }
 
+    private void ApplyKeys(Dictionary<string, string> wanted)
+    {
+        appliedKeys = JsonSerializer.Serialize(wanted);
+        foreach (var (action, problem) in shortcuts.Apply(wanted, Agent.Opens))
+            Log.Warning($"Hotkey for {action}: {problem}");
+    }
+
+    private void OpenFor(string action)
+    {
+        if (!leaving && Agent.Opens(action))
+            Agent.OpenFor(action);
+    }
+
     private void Check()
     {
         if (leaving)
@@ -59,7 +74,8 @@ internal sealed class ClipKeeper
             Leave();
             return;
         }
-        var wanted = ConfigStore.Snapshot().Clipboard;
+        var snapshot = ConfigStore.Snapshot();
+        var wanted = snapshot.Clipboard;
         if (!wanted.Enabled)
         {
             Log.Info("Clipboard history was switched off: its recorder stops");
@@ -69,6 +85,8 @@ internal sealed class ClipKeeper
         }
         if (JsonSerializer.Serialize(wanted) != applied)
             Apply(wanted);
+        if (JsonSerializer.Serialize(snapshot.Hotkeys) != appliedKeys)
+            ApplyKeys(snapshot.Hotkeys);
     }
 
     private void Leave()

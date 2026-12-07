@@ -251,6 +251,36 @@ internal sealed class Agent
     {
         if (exiting)
             return;
+        if (Opens(action))
+        {
+            OpenFor(action);
+            return;
+        }
+        switch (action)
+        {
+            case "sort":
+                background.RequestSort();
+                break;
+            case "dropzone":
+                SetFeature("dropzone", !ConfigStore.Load().DropZone);
+                break;
+            case "overlay":
+                var on = !ConfigStore.Load().Overlay.Enabled;
+                SetFeature("overlay", on);
+                Notify(on ? "The performance overlay is on." : "The performance overlay is off.");
+                break;
+            case "boost":
+                ToggleBoost();
+                break;
+        }
+    }
+
+    /// <summary>Shortcuts that only open a window: they keep working while only clipboard history runs (see ClipKeeper).</summary>
+    internal static bool Opens(string action) => action is "open" or "palette" or "search" or "searchpage" or "courier";
+
+    /// <summary>Open the window of one of those shortcuts.</summary>
+    internal static void OpenFor(string action)
+    {
         switch (action)
         {
             case "open":
@@ -264,22 +294,8 @@ internal sealed class Agent
             case "searchpage":
                 Launcher.Open("search");
                 break;
-            case "sort":
-                background.RequestSort();
-                break;
-            case "dropzone":
-                SetFeature("dropzone", !ConfigStore.Load().DropZone);
-                break;
             case "courier":
                 Launcher.Open("portal");
-                break;
-            case "overlay":
-                var on = !ConfigStore.Load().Overlay.Enabled;
-                SetFeature("overlay", on);
-                Notify(on ? "The performance overlay is on." : "The performance overlay is off.");
-                break;
-            case "boost":
-                ToggleBoost();
                 break;
         }
     }
