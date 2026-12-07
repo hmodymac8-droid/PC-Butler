@@ -255,7 +255,7 @@ public sealed class PhotoIndexService : Service
     }
 
     /// <summary>Android 15's daily time for indexing is up: stop at once (it goes on next time), or Android closes the app.</summary>
-    public override void OnTimeout(int startId, int fgsType)
+    public override void OnTimeout(int startId, global::Android.Content.PM.ForegroundService fgsType)
     {
         Log.Warning("Photo Finder: Android's time limit for indexing was reached; it goes on next time");
         PhotoLibrary.Stop();

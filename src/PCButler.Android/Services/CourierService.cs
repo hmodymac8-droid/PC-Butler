@@ -131,7 +131,7 @@ public sealed class CourierService : Service
     }
 
     /// <summary>Android's time for this kind of service is up (Android 15 and later): stop at once, or Android closes the app.</summary>
-    public override void OnTimeout(int startId, int fgsType)
+    public override void OnTimeout(int startId, global::Android.Content.PM.ForegroundService fgsType)
     {
         Log.Warning("Courier's background service reached Android's time limit and stopped");
         StopSelf();
