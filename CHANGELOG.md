@@ -3,6 +3,10 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.3.2
+
+- Fixed: a picture sent from the phone (a screenshot, for example) with clipboard sharing on made PC Butler show "Something went wrong. The calling thread cannot access this object because a different thread owns it." and the picture never reached the clipboard. It now lands on the clipboard, ready for Ctrl+V.
+
 ## 2.3.1
 
 - Phone app (Android 1.2.18): Photo Finder scrolls smoothly. Indexing now runs below the screen's priority, so it no longer steals frames while you scroll; the small pictures are kept ready in memory and drawn straight away, and tiles you fling past are skipped instead of being read for nothing. The page no longer redraws itself every second while indexing.
