@@ -63,7 +63,7 @@ internal sealed class Shortcuts : IDisposable
     }
 
     /// <summary>Hold the Hotkeys tab's shortcuts (defaults filled in). Returns, per action, why its shortcut could not be used.</summary>
-    public Dictionary<string, string> Apply(Dictionary<string, string> saved)
+    public Dictionary<string, string> Apply(Dictionary<string, string> saved, Func<string, bool>? only = null)
     {
         var wanted = HotkeyDefaults.Effective(saved);
         foreach (var id in registered)
@@ -74,7 +74,7 @@ internal sealed class Shortcuts : IDisposable
         for (var index = 0; index < Actions.Length; index++)
         {
             var action = Actions[index];
-            if (!wanted.TryGetValue(action, out var keys) || keys.Length == 0)
+            if (!wanted.TryGetValue(action, out var keys) || keys.Length == 0 || (only is not null && !only(action)))
                 continue;
             if (!TryParse(keys, out var modifiers, out var key))
                 errors[action] = Tr.T("“{0}” is not a shortcut PC Butler can use.", keys);

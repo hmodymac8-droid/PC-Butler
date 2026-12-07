@@ -183,18 +183,26 @@ public partial class App : Application
         {
             // Already open: a second launch brings the board or the tool forward (with what it was
             // asked to do). The companion is asked over its pipe instead.
+            if (Mode == AppMode.Companion)
+            {
+                ForwardToCompanion(arguments);
+                Shutdown();
+                return;
+            }
             if (Mode == AppMode.Tool)
                 ToolRequest.Write(ToolKey, arguments);
-            else if (Mode == AppMode.Companion)
-                ForwardToCompanion(arguments);
-            if (Mode != AppMode.Companion)
+            if (HandedOver(instanceName))
             {
-                AllowSetForegroundWindow(-1);
-                showSignal.Set();
+                Shutdown();
+                return;
             }
-            Shutdown();
-            return;
+            // The copy that holds it did not come forward: it was closing (the tray's Exit, an update)
+            // or it hangs with no window. This launch opens the window itself instead of doing nothing.
+            Log.Warning($"{instanceName}: the running copy did not answer, so this one opens instead");
+            if (Mode == AppMode.Tool)
+                ToolRequest.Take(ToolKey); // left for the old copy: this one acts on its own arguments
         }
+        NoteOwner(instanceName);
 
         AppInfo.ImportLegacyData();
         Tr.Language = ConfigStore.Load().EffectiveLanguage();
@@ -226,6 +234,101 @@ public partial class App : Application
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool AllowSetForegroundWindow(int processId);
+
+    /// <summary>Set by the running copy once a second launch's window really came forward.</summary>
+    private EventWaitHandle? shownSignal;
+
+    /// <summary>Where the copy that holds this instance's name notes its process id.</summary>
+    private static string OwnerFile(string instanceName) =>
+        Path.Combine(AppInfo.DataDir, "running", instanceName.Replace(@"Local\", "").Replace('\\', '_') + ".pid");
+
+    /// <summary>This copy holds the name now: noted, so a later launch can tell it from a copy that is closing.</summary>
+    private void NoteOwner(string instanceName)
+    {
+        shownSignal = new EventWaitHandle(false, EventResetMode.AutoReset, instanceName + ".Shown");
+        try
+        {
+            var file = OwnerFile(instanceName);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning($"Could not note this window's process: {error.Message}");
+        }
+    }
+
+    /// <summary>
+    /// A second launch: ask the copy that runs to bring its window forward, and wait until it says it
+    /// did. A copy that is closing (the tray's Exit closes every window, an update, its own window just
+    /// closed) or hangs with no window never answers: then this launch takes over once that copy is
+    /// gone, ending it if it has no window and does not go by itself. True when the running copy showed it.
+    /// </summary>
+    private bool HandedOver(string instanceName)
+    {
+        try
+        {
+            using var shown = new EventWaitHandle(false, EventResetMode.AutoReset, instanceName + ".Shown");
+            shown.Reset(); // a late answer to an earlier launch is not this one's
+            AllowSetForegroundWindow(-1);
+            showSignal!.Set();
+            if (shown.WaitOne(TimeSpan.FromSeconds(4)))
+                return true;
+            // No answer: wait for that copy to finish closing, then this one runs in its place.
+            if (TakeOver(TimeSpan.FromSeconds(6)))
+                return false;
+            if (OwnerProcess(instanceName) is not { } owner)
+                return !TakeOver(TimeSpan.FromSeconds(2));
+            using (owner)
+            {
+                owner.Refresh();
+                if (owner.MainWindowHandle != IntPtr.Zero)
+                    return true; // it has a window and is only busy: leave it be
+                Log.Warning($"{instanceName}: the running copy (process {owner.Id}) has no window and does not answer; it is ended");
+                owner.Kill();
+                owner.WaitForExit(3000);
+            }
+            return !TakeOver(TimeSpan.FromSeconds(3));
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or IOException or InvalidOperationException
+                                          or System.ComponentModel.Win32Exception or WaitHandleCannotBeOpenedException)
+        {
+            Log.Warning($"{instanceName}: could not hand the launch over: {error.Message}");
+            return true;
+        }
+    }
+
+    /// <summary>Wait to hold this instance's name (its last holder ended); true once this copy holds it.</summary>
+    private bool TakeOver(TimeSpan wait)
+    {
+        try
+        {
+            return instance!.WaitOne(wait);
+        }
+        catch (AbandonedMutexException)
+        {
+            return true; // the copy that held it was ended: the name is this copy's now
+        }
+    }
+
+    /// <summary>The process that noted itself as holding this name, if it still runs and is PC Butler.</summary>
+    private static System.Diagnostics.Process? OwnerProcess(string instanceName)
+    {
+        try
+        {
+            if (!int.TryParse(File.ReadAllText(OwnerFile(instanceName)).Trim(), out var id) || id == Environment.ProcessId)
+                return null;
+            var process = System.Diagnostics.Process.GetProcessById(id);
+            if (process.ProcessName.StartsWith("PCButler", StringComparison.OrdinalIgnoreCase)
+                && !process.ProcessName.Equals("PCButler.Agent", StringComparison.OrdinalIgnoreCase))
+                return process;
+            process.Dispose();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+        }
+        return null;
+    }
 
     private static string ToolMutex(string key) => @"Local\PCButler.Tool." + key + CrossProcess.Scope;
 
@@ -714,16 +817,26 @@ public partial class App : Application
             // A second launch: bring the board or the tool forward.
             Dispatcher.BeginInvoke(() =>
             {
+                if (exiting)
+                    return;
                 if (Mode == AppMode.Board)
-                    board?.Bring();
+                {
+                    if (board is null)
+                        return;
+                    board.Bring();
+                }
                 else if (Mode == AppMode.Tool && ToolKey == Tools.Popup)
                     OpenPopup(ToolRequest.Take(ToolKey) ?? []);
                 else if (Mode == AppMode.Tool)
                 {
+                    if (window is null)
+                        return;
                     ShowMainWindow();
                     if (ToolRequest.Take(ToolKey) is { } asked)
                         ToolArguments(asked);
                 }
+                // Tells the new launch that its window came forward here (see HandedOver).
+                shownSignal?.Set();
             });
         }
     }
