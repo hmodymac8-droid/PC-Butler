@@ -14,8 +14,10 @@ namespace PCButler.Android;
 /// Android asks: with a notification that says what it is doing. While a file is on its way
 /// it shows its progress bar, how long it has been moving and how long is left, with Pause or
 /// Resume and Cancel; Disconnect is always there and stops Courier. Tapping it opens the app.
+/// It runs as a "connected device" service (the PCs): Android 15 allows a "data sync" service
+/// only 6 hours a day, then closed the whole app ("PC Butler keeps stopping").
 /// </summary>
-[Service(ForegroundServiceType = ForegroundService.TypeDataSync, Exported = false)]
+[Service(ForegroundServiceType = ForegroundService.TypeConnectedDevice, Exported = false)]
 public sealed class CourierService : Service
 {
     private const int NotificationId = 7001;
@@ -32,10 +34,18 @@ public sealed class CourierService : Service
     public static void Begin()
     {
         var intent = new Intent(Context, typeof(CourierService));
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
-            Context.StartForegroundService(intent);
-        else
-            Context.StartService(intent);
+        try
+        {
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
+                Context.StartForegroundService(intent);
+            else
+                Context.StartService(intent);
+        }
+        // Android may refuse it (from the background, or with its time used up): Courier still runs while the app is open.
+        catch (Java.Lang.Exception error)
+        {
+            Log.Warning($"Courier's background service could not start: {error.Message}");
+        }
     }
 
     public static void End() => Context.StopService(new Intent(Context, typeof(CourierService)));
@@ -88,10 +98,20 @@ public sealed class CourierService : Service
             var manager = (NotificationManager)GetSystemService(NotificationService)!;
             manager.CreateNotificationChannel(new NotificationChannel(Channel, Tr.T("Courier"), NotificationImportance.Low));
         }
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.Q)
-            StartForeground(NotificationId, Make(), ForegroundService.TypeDataSync);
-        else
-            StartForeground(NotificationId, Make());
+        try
+        {
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.Q)
+                StartForeground(NotificationId, Make(), ForegroundService.TypeConnectedDevice);
+            else
+                StartForeground(NotificationId, Make());
+        }
+        // Refused by Android: thrown on from here it closed the whole app. The service stops instead.
+        catch (Java.Lang.Exception error)
+        {
+            Log.Warning($"Courier's notification could not be shown, so it runs only while the app is open: {error.Message}");
+            StopSelf();
+            return StartCommandResult.NotSticky;
+        }
         timer ??= new Timer(_ => Refresh(), null, 1000, 1000);
         if (nearby is null)
         {
@@ -108,6 +128,13 @@ public sealed class CourierService : Service
         }
         ClipBubble.Refresh();
         return StartCommandResult.Sticky;
+    }
+
+    /// <summary>Android's time for this kind of service is up (Android 15 and later): stop at once, or Android closes the app.</summary>
+    public override void OnTimeout(int startId, int fgsType)
+    {
+        Log.Warning("Courier's background service reached Android's time limit and stopped");
+        StopSelf();
     }
 
     public override void OnDestroy()
