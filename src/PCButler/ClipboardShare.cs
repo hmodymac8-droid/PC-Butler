@@ -93,8 +93,7 @@ public sealed class ClipboardShare
         {
             using var stream = new MemoryStream(bytes);
             var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-            picture = decoder.Frames[0];
-            picture.Freeze();
+            picture = Detached(decoder.Frames[0]);
         }
         catch (Exception error) when (error is NotSupportedException or IOException or ArgumentException or FileFormatException or InvalidOperationException)
         {
@@ -125,6 +124,24 @@ public sealed class ClipboardShare
             Log.Warning($"A picture from {peer.Name} could not be put on the clipboard");
         });
         return true;
+    }
+
+    /// <summary>
+    /// A frozen copy of a decoded picture's pixels that any thread may use. A frame decoded here,
+    /// on Courier's thread, still points at its decoder, which belongs to this thread even when the
+    /// frame is frozen; putting that frame on the clipboard from the UI thread then failed with
+    /// "The calling thread cannot access this object because a different thread owns it".
+    /// </summary>
+    private static BitmapSource Detached(BitmapSource frame)
+    {
+        var pixels = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
+        var stride = pixels.PixelWidth * 4;
+        var bgra = new byte[stride * pixels.PixelHeight];
+        pixels.CopyPixels(bgra, stride, 0);
+        var copy = BitmapSource.Create(pixels.PixelWidth, pixels.PixelHeight, frame.DpiX > 0 ? frame.DpiX : 96, frame.DpiY > 0 ? frame.DpiY : 96,
+                                       PixelFormats.Bgra32, null, bgra, stride);
+        copy.Freeze();
+        return copy;
     }
 
     /// <summary>
