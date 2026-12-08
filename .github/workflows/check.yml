@@ -1,0 +1,45 @@
+# Every pull request must keep both desktop versions building, and the Linux packages
+# in dist/linux must match the version in AppInfo.cs (see AGENTS.md).
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  linux:
+    name: Linux build and packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Linux packages match the version
+        run: |
+          version="$(sed -n 's/.*Version = "\([^"]*\)".*/\1/p' src/PCButler.Core/AppInfo.cs | head -1)"
+          csproj="$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' src/PCButler/PCButler.csproj | head -1)"
+          echo "AppInfo.Version: $version, PCButler.csproj: $csproj"
+          [ "$version" = "$csproj" ] || { echo "::error::AppInfo.Version ($version) and PCButler.csproj <Version> ($csproj) differ"; exit 1; }
+          debs="$(ls dist/linux/pcbutler_*_amd64.deb 2>/dev/null)"
+          [ "$debs" = "dist/linux/pcbutler_${version}_amd64.deb" ] || {
+            echo "::error::dist/linux should hold exactly pcbutler_${version}_amd64.deb but has: ${debs:-nothing}. Run ./build-linux.sh and commit dist/linux."
+            exit 1
+          }
+          [ -f dist/linux/PCButler-linux-x64.tar.gz ] || { echo "::error::dist/linux/PCButler-linux-x64.tar.gz is missing"; exit 1; }
+      - name: Build the Linux app
+        run: dotnet build src/PCButler.Linux -c Release
+
+  windows:
+    name: Windows build and tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the Windows app
+        run: dotnet build src/PCButler -c Release
+      - name: Tests
+        run: dotnet run --project tests/PCButler.Tests -c Release
