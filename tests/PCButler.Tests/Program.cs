@@ -203,7 +203,7 @@ foreach (var file in scan[0].Files) File.Delete(file);
 Directory.CreateDirectory(Path.Combine(junk, "new"));
 foreach (var old in new[] { Path.Combine(junk, "deep"), Path.Combine(junk, "deep", "er") })
     Directory.SetCreationTimeUtc(old, DateTime.UtcNow.AddDays(-5));
-Cleaner.RemoveEmptyFolders([junk]);
+Cleaner.RemoveEmptyFolders(scan);
 Check(Directory.Exists(junk) && !Directory.Exists(Path.Combine(junk, "deep")) && Directory.Exists(Path.Combine(junk, "PCButler"))
       && Directory.Exists(Path.Combine(junk, "new")), "emptied folders go, the root and folders made today stay");
 
