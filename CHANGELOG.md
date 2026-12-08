@@ -168,8 +168,6 @@ Each version is a heading that starts with `##`, followed by lines that start wi
 - Much less memory in the background: only the tray icon and the background features you have switched on (automatic sorting, clipboard history and sharing, hotkeys, Courier, internet and usage tracking, Resume yesterday, the drop zone, the performance overlay) keep running. The file search index is no longer held in memory all day: the Search tool loads it when it opens. With every background feature off, PC Butler does not stay running at all.
 - The board's footer shows what runs in the background. Settings, What's new and Help & about are on the board too.
 
-## heading` followed by `- ` lines.
-
 ## 1.22.45
 
 - Phone app (Android 1.2.11): fixed the app closing by itself the moment it was opened. The 1.2.10 build was missing the parts Android starts the app with; it is now always built from scratch. Download it again from Help & about, Get the phone app.
