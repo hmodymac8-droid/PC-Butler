@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PCButler-Proprietary
 // Copyright (c) 2026 hmodymac8-droid
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -34,6 +35,9 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
                   .UsePlatformDetect()
+                  // Drawn by the processor: PC Butler's pages are simple, and OpenGL would load the
+                  // graphics driver (Mesa and LLVM, about 50 MB) into the process for nothing.
+                  .With(new X11PlatformOptions { RenderingMode = [X11RenderingMode.Software] })
                   .LogToTrace();
 }
 
@@ -51,23 +55,82 @@ internal sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // Closing the window hides it in the tray; only Quit ends the program.
+            desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnExplicitShutdown;
             var window = new MainWindow();
             if (desktop.Args?.Contains("--background") == true)
                 window.WindowState = Avalonia.Controls.WindowState.Minimized;
             desktop.MainWindow = window;
-            SingleInstance.Listen(() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                if (Ui.Main is { } main)
-                {
-                    main.Show();
-                    if (main.WindowState == Avalonia.Controls.WindowState.Minimized)
-                        main.WindowState = Avalonia.Controls.WindowState.Normal;
-                    main.Activate();
-                }
-            }));
+            AddTrayIcon(desktop);
+            // Starting PC Butler again (from the menu, say) brings this one back, also from the tray.
+            SingleInstance.Listen(() => Avalonia.Threading.Dispatcher.UIThread.Post(() => Ui.Main?.Restore()));
             desktop.ShutdownRequested += (_, _) => Services.Shutdown();
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void AddTrayIcon(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var open = new NativeMenuItem(Tr.T($"Open {AppInfo.Name}"));
+        open.Click += (_, _) => Ui.Main?.Restore();
+        var quit = new NativeMenuItem(Tr.T($"Quit {AppInfo.Name}"));
+        quit.Click += (_, _) => Quit(desktop);
+        var tray = new TrayIcon
+        {
+            Icon = Ui.WindowIcon(),
+            ToolTipText = AppInfo.Name,
+            Menu = new NativeMenu { Items = { open, new NativeMenuItemSeparator(), quit } },
+        };
+        tray.Clicked += (_, _) => Ui.Main?.Restore();
+        TrayIcon.SetIcons(this, new TrayIcons { tray });
+    }
+
+    private static void Quit(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        if (Ui.Main is { } main)
+        {
+            main.Ending = true;
+            main.Close();
+        }
+        desktop.Shutdown();
+    }
+}
+
+/// <summary>Gives memory back to the system once the window is hidden.</summary>
+internal static class Memory
+{
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "malloc_trim")]
+    private static extern int MallocTrim(nuint pad);
+
+    private static Avalonia.Threading.DispatcherTimer? timer;
+
+    /// <summary>In a few seconds, when the hidden window's pages and drawings have been let go.</summary>
+    public static void TrimSoon()
+    {
+        timer?.Stop();
+        timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += (_, _) =>
+        {
+            timer?.Stop();
+            if (Ui.Main is { IsVisible: true })
+                return;
+            Task.Run(Trim);
+        };
+        timer.Start();
+    }
+
+    private static void Trim()
+    {
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        try
+        {
+            MallocTrim(0); // glibc keeps freed native memory (fonts, pictures) unless asked
+        }
+        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException)
+        {
+        }
     }
 }
 

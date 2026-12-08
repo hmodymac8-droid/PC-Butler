@@ -123,8 +123,48 @@ internal sealed class MainWindow : Window
                 ShowBoard();
         };
         Opened += (_, _) => Services.Start();
-        Closing += (_, _) => page?.Leave();
+        Closing += (_, e) =>
+        {
+            // Closing the window keeps PC Butler running in the tray, as on Windows: Courier and
+            // clipboard history go on. Quit in the tray's menu really ends it.
+            if (!Ending)
+            {
+                e.Cancel = true;
+                HideToTray();
+                return;
+            }
+            page?.Leave();
+        };
         ShowBoard();
+    }
+
+    /// <summary>Set before the window really closes: Quit, or a rebuild for a new language.</summary>
+    public bool Ending { get; set; }
+
+    /// <summary>
+    /// Hide the window and let go of what only the window needs (the open page, the board, the
+    /// file list Search keeps), so PC Butler stays small in the background.
+    /// </summary>
+    public void HideToTray()
+    {
+        page?.Leave();
+        page = null;
+        body.Content = null;
+        find.Text = "";
+        Hide();
+        FileIndex.Release();
+        Memory.TrimSoon();
+    }
+
+    /// <summary>Back from the tray: shown, in front, with the board built again.</summary>
+    public void Restore()
+    {
+        if (body.Content is null)
+            ShowBoard();
+        Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
     }
 
     private static List<Tool> Found(string text)
@@ -232,6 +272,7 @@ internal sealed class MainWindow : Window
             desktop.MainWindow = fresh;
         fresh.Show();
         fresh.Open(new SettingsPage());
+        old.Ending = true;
         old.Close();
     }
 }

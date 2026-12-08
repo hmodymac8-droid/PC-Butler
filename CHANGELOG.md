@@ -3,6 +3,11 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.3.5
+
+- Linux: closing the window keeps PC Butler running in the tray, as on Windows, so Courier and clipboard history go on. Click the tray icon (or start PC Butler again) to bring the window back; "Quit PC Butler" in the tray icon's menu ends it.
+- Linux: PC Butler uses much less memory. It draws its window without loading the graphics driver, uses the same memory settings as the Windows version, and while it is in the tray it lets go of the open page and of Search's file list (Search reads the folders again when you open it). About 110 MB with the window open and 90 MB in the tray, from about 155 MB.
+
 ## 2.3.4
 
 - Fixed: after closing PC Butler from the tray (clipboard history keeps running), opening Clipboard, Search or another tool sometimes did nothing at all. A new launch handed itself to a copy that was still closing, and that copy went away without showing anything. Now a launch waits for the running copy to say its window came up; if it doesn't, the launch opens the window itself (and ends a stuck copy that has no window).
