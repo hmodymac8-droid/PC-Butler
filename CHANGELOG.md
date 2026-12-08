@@ -3,6 +3,11 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.3.5
+
+- Linux: closing the window keeps PC Butler running in the tray, as on Windows, so Courier and clipboard history go on. Click the tray icon (or start PC Butler again) to bring the window back; "Quit PC Butler" in the tray icon's menu ends it.
+- Linux: PC Butler uses much less memory. It draws its window without loading the graphics driver, uses the same memory settings as the Windows version, and while it is in the tray it lets go of the open page and of Search's file list (Search reads the folders again when you open it). About 110 MB with the window open and 90 MB in the tray, from about 155 MB.
+
 ## 2.3.4
 
 - Fixed: after closing PC Butler from the tray (clipboard history keeps running), opening Clipboard, Search or another tool sometimes did nothing at all. A new launch handed itself to a copy that was still closing, and that copy went away without showing anything. Now a launch waits for the running copy to say its window came up; if it doesn't, the launch opens the window itself (and ends a stuck copy that has no window).
@@ -162,8 +167,6 @@ Each version is a heading that starts with `##`, followed by lines that start wi
 - Every tool is a program of its own now: Search, Sorter, Cleaner, Courier and the rest each open in their own window, with their own taskbar button you can pin, and a Board button at the top to get back to the board. Closing a tool's window ends it completely, so nothing it used stays in memory. File Explorer's right-click entries open the matching tool directly.
 - Much less memory in the background: only the tray icon and the background features you have switched on (automatic sorting, clipboard history and sharing, hotkeys, Courier, internet and usage tracking, Resume yesterday, the drop zone, the performance overlay) keep running. The file search index is no longer held in memory all day: the Search tool loads it when it opens. With every background feature off, PC Butler does not stay running at all.
 - The board's footer shows what runs in the background. Settings, What's new and Help & about are on the board too.
-
-## heading` followed by `- ` lines.
 
 ## 1.22.45
 

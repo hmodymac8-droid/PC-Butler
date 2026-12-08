@@ -203,7 +203,7 @@ foreach (var file in scan[0].Files) File.Delete(file);
 Directory.CreateDirectory(Path.Combine(junk, "new"));
 foreach (var old in new[] { Path.Combine(junk, "deep"), Path.Combine(junk, "deep", "er") })
     Directory.SetCreationTimeUtc(old, DateTime.UtcNow.AddDays(-5));
-Cleaner.RemoveEmptyFolders([junk]);
+Cleaner.RemoveEmptyFolders(scan);
 Check(Directory.Exists(junk) && !Directory.Exists(Path.Combine(junk, "deep")) && Directory.Exists(Path.Combine(junk, "PCButler"))
       && Directory.Exists(Path.Combine(junk, "new")), "emptied folders go, the root and folders made today stay");
 
@@ -220,8 +220,14 @@ Check(Booster.StartupItems() is { } startup && startup.All(i => i.Name.Length > 
 
 // ---------------------------------------------------------------- boost (on two programs started here)
 Section("boost");
-System.Diagnostics.Process Idle(string tool, string arguments) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-    tool, arguments) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+System.Diagnostics.Process Idle(string tool, string arguments)
+{
+    var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+        tool, arguments) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+    // Children inherit a below-normal parent's priority (as on CI runners), and Boost only touches Normal ones.
+    process.PriorityClass = System.Diagnostics.ProcessPriorityClass.Normal;
+    return process;
+}
 using (var game = Idle("ping", "-n 60 127.0.0.1"))
 using (var other = Idle("waitfor", "/t 60 pcbutlertest"))
 {
@@ -405,13 +411,13 @@ Check(ExplorerMenu.Sync(true, @"C:\Apps\PC Butler\PCButler.exe", english => engl
       && ExplorerMenu.CommandFor("P.exe", "sort") == "\"P.exe\" --act sort \"%1\"", "each submenu item runs the program with its action");
 using (var fileMenu = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\PCButlerTest\Classes\*\shell\PCButler"))
     Check(fileMenu?.GetValue("MUIVerb") as string == "PC Butler" && fileMenu.GetValue("SubCommands") as string == ""
-          && fileMenu.OpenSubKey("command") is null && fileMenu.OpenSubKey(@"shell")!.GetSubKeyNames().SequenceEqual(["1sort", "2courier", "3vault", "4shred"])
-          && fileMenu.OpenSubKey(@"shell\3vault")!.GetValue("CommandFlags") is ExplorerMenu.SeparatorBefore
-          && fileMenu.OpenSubKey(@"shell\4shred")!.GetValue("CommandFlags") is ExplorerMenu.SeparatorBefore
+          && fileMenu.OpenSubKey("command") is null && fileMenu.OpenSubKey(@"shell")!.GetSubKeyNames().SequenceEqual(["1sort", "2courier", "3drive", "4vault", "5shred"])
+          && fileMenu.OpenSubKey(@"shell\4vault")!.GetValue("CommandFlags") is ExplorerMenu.SeparatorBefore
+          && fileMenu.OpenSubKey(@"shell\5shred")!.GetValue("CommandFlags") is ExplorerMenu.SeparatorBefore
           && fileMenu.OpenSubKey(@"shell\2courier")!.GetValue("CommandFlags") is null,
           "files get the submenu, in order, in groups with a line between them");
 using (var folderMenu = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\PCButlerTest\Classes\Directory\shell\PCButler\shell"))
-    Check(folderMenu is not null && !folderMenu.GetSubKeyNames().Contains("3vault") && folderMenu.GetSubKeyNames().SequenceEqual(["1sort", "2courier", "4shred"]),
+    Check(folderMenu is not null && !folderMenu.GetSubKeyNames().Contains("4vault") && folderMenu.GetSubKeyNames().SequenceEqual(["1sort", "2courier", "3drive", "5shred"]),
           "folders get it too, without the Vault");
 using (var share = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\PCButlerTest\Classes\Directory\shell\PCButler\shell\2courier"))
     Check(share?.GetValue("MUIVerb") as string == "Share with Courier" && share.GetValue("MultiSelectModel") as string == "Player",

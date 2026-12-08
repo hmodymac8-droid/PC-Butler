@@ -86,6 +86,15 @@ internal static class FileIndex
         Dispatcher.UIThread.Post(() => Changed?.Invoke());
     }
 
+    /// <summary>Forget the list while the window is closed (it can hold millions of paths); Search walks again when opened.</summary>
+    public static void Release()
+    {
+        if (Walking)
+            return;
+        (paths, names) = ([], []);
+        walked = DateTime.MinValue;
+    }
+
     /// <summary>
     /// Every word must be in the name; "ext:pdf" keeps one type, a word with "/" must be in the
     /// folder path. Names that start with the first word come first.

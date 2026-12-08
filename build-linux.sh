@@ -19,8 +19,10 @@ out="$root/dist/linux"
 mkdir -p "$out"
 
 echo "PC Butler $version for Linux"
+# No EnableCompressionInSingleFile: a compressed program unpacks all its code into memory at
+# every start (about 30 MB more while running). The .deb and .tar.gz are compressed anyway.
 "$dotnet" publish "$root/src/PCButler.Linux/PCButler.Linux.csproj" -c Release -r linux-x64 --self-contained true \
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true \
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
     -p:DebugType=None -p:Version="$version" -o "$work/publish"
 
 # --- the .deb ---

@@ -15,7 +15,17 @@
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <InvariantGlobalization>false</InvariantGlobalization>
     <ApplicationIcon></ApplicationIcon>
+    <!-- Memory, as in the Windows version: the workstation collector without its background
+         thread, giving memory back sooner (ConserveMemory below). -->
+    <TieredPGO>true</TieredPGO>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 0-9: how hard the collector works to keep the heap small; 5 trades a little speed for a lot less memory. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.23" />
