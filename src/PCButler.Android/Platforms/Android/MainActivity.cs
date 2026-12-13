@@ -10,18 +10,23 @@ namespace PCButler.Android;
 
 /// <summary>
 /// The app's one screen. Files shared to PC Butler from any other app ("Share" -> PC Butler)
-/// arrive here too, and go to Courier to be sent to the PC.
+/// arrive here too, and go to Courier to be sent to the PC. In the Share menu this is
+/// "PC Butler File Sharing", with an icon of its own; Photo Finder is a second icon there
+/// (PhotoShareActivity), and ShareShortcuts keeps the two apart on phones that fold them into one.
 /// </summary>
 [Activity(Name = "com.hmodymac8droid.pcbutler.MainActivity", Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTask,
           ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout
                                  | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
-[IntentFilter([Intent.ActionSend, Intent.ActionSendMultiple], Categories = [Intent.CategoryDefault], DataMimeType = "*/*", Label = "Send with Courier")]
+[IntentFilter([Intent.ActionSend, Intent.ActionSendMultiple], Categories = [Intent.CategoryDefault], DataMimeType = "*/*",
+              Label = "@string/share_file_sharing", Icon = "@mipmap/share_courier")]
+[MetaData("android.app.shortcuts", Resource = "@xml/share_targets")]
 public class MainActivity : MauiAppCompatActivity
 {
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
         SharedFiles.Take(this, Intent);
+        ShareShortcuts.Publish(this);
 #if !PLAY_STORE
         PhotoShareActivity.Take(Intent);
         // Photos added since Photo Finder last looked are indexed in the background, once it has been used.

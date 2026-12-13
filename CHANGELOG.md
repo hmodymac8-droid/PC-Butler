@@ -3,6 +3,10 @@
 This file is shown inside the program (Help & about, and once after each update).
 Each version is a heading that starts with `##`, followed by lines that start with `- `.
 
+## 2.3.6
+
+- Phone app (Android 1.2.20): sharing a file, a photo or anything else now shows two PC Butler icons in Android's Share menu, each going straight to its tool: "PC Butler File Sharing" (green, sends it to your PC with Courier) and "Photo Finder" (amber, for pictures: finds similar photos). Before, some phones (Xiaomi's, for one) showed a single PC Butler icon with a menu behind it. Both also appear when you long-press the app's icon.
+
 ## 2.3.5
 
 - Linux: closing the window keeps PC Butler running in the tray, as on Windows, so Courier and clipboard history go on. Click the tray icon (or start PC Butler again) to bring the window back; "Quit PC Butler" in the tray icon's menu ends it.
