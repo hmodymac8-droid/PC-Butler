@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<!-- The two Share-menu icons: Courier in the app's green, Photo Finder in amber, so they are told apart at a glance. -->
+	<color name="share_courier_back">#FF47D7A0</color>
+	<color name="share_photo_back">#FFF2AF48</color>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "PC Butler File Sharing" in Android's Share menu: a paper plane (Courier) on the 108dp adaptive-icon canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="1.9" android:scaleY="1.9" android:translateX="31.2" android:translateY="31.2">
+        <path android:strokeColor="#FF0B121A" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:fillColor="#00000000"
+            android:pathData="M14.536,21.686a0.5,0.5 0,0 0,0.937 -0.024l6.5,-19a0.496,0.496 0,0 0,-0.635 -0.635l-19,6.5a0.5,0.5 0,0 0,-0.024 0.937l7.93,3.18a2,2 0,0 1,1.112 1.11z" />
+        <path android:strokeColor="#FF0B121A" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:fillColor="#00000000"
+            android:pathData="M21.854,2.147l-10.94,10.939" />
+    </group>
+</vector>

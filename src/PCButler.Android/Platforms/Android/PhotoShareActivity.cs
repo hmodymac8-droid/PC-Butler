@@ -9,13 +9,14 @@ using PCButler.Core;
 namespace PCButler.Android;
 
 /// <summary>
-/// "Find similar photos" in Android's Share menu: a picture shared from any app opens Photo
+/// "Photo Finder" in Android's Share menu (its own icon, apart from "PC Butler File Sharing"): a picture shared from any app opens Photo
 /// Finder searching with it. The picture is copied into the app's cache first (the permission
 /// to read it lasts only while this screen is open), then the app's own screen takes over.
 /// </summary>
-[Activity(Name = "com.hmodymac8droid.pcbutler.PhotoShareActivity", Label = "Find similar photos", Exported = true, NoHistory = true,
+[Activity(Name = "com.hmodymac8droid.pcbutler.PhotoShareActivity", Label = "@string/share_photo_finder", Icon = "@mipmap/share_photo", Exported = true, NoHistory = true,
           Theme = "@android:style/Theme.Translucent.NoTitleBar", ExcludeFromRecents = true)]
-[IntentFilter([Intent.ActionSend], Categories = [Intent.CategoryDefault], DataMimeType = "image/*", Label = "Find similar photos")]
+[IntentFilter([Intent.ActionSend], Categories = [Intent.CategoryDefault], DataMimeType = "image/*",
+              Label = "@string/share_photo_finder", Icon = "@mipmap/share_photo")]
 public sealed class PhotoShareActivity : Activity
 {
     public const string Extra = "photofinder_file";
